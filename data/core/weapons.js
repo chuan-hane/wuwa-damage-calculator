@@ -4196,5 +4196,128 @@ window.WUWA_DATA.weapons = [
         "nonStackingKey": "lullaby_echo_skill"
       }
     ]
+  },
+  {
+    "id": "nightmares_desire",
+    "type": 5,
+    "quality": 5,
+    "icon": "",
+    "attack90": "587",
+    "secondaryStat": "critRate",
+    "secondary90": "24.30%",
+    "effects": [
+      {
+        "id": "e0",
+        "zone": "attackPercent",
+        "value": 12,
+        "rankValues": [12, 15, 18, 21, 24],
+        "scope": "self"
+      },
+      {
+        "id": "blooming_desires_basic",
+        "zone": "typeBonus",
+        "value": 12,
+        "rankValues": [12, 15, 18, 21, 24],
+        "scope": "self",
+        "damageType": "basic",
+        "defaultActive": false,
+        "triggerEvents": [
+          "castResonanceSkill"
+        ],
+        "duration": 8
+      },
+      {
+        "id": "blooming_desires_fusion",
+        "requiresSourceEvents": ["applyTuneConcordShifting", "applyTuneRuptureShifting"],
+        "zone": "damageBonus",
+        "value": 24,
+        "rankValues": [24, 30, 36, 42, 48],
+        "scope": "self",
+        "element": "fusion",
+        "defaultActive": false,
+        "confirmGroup": "blooming_desires",
+        "duration": 30
+      },
+      {
+        "id": "blooming_desires_team",
+        "requiresSourceEvents": ["applyTuneConcordShifting", "applyTuneRuptureShifting"],
+        "zone": "damageBonus",
+        "value": 24,
+        "rankValues": [24, 30, 36, 42, 48],
+        "scope": "team",
+        "defaultActive": false,
+        "confirmGroup": "blooming_desires",
+        "duration": 30,
+        "nonStackingKey": "blooming_desires_team"
+      }
+    ]
+  },
+  {
+    "id": "meow",
+    "type": 3,
+    "quality": 5,
+    "icon": "",
+    "attack90": "412",
+    "secondaryStat": "energyRegen",
+    "secondary90": "77.04%",
+    "effects": [
+      {
+        "id": "e0",
+        "zone": "hpPercent",
+        "value": 12,
+        "rankValues": [12, 15, 18, 21, 24],
+        "scope": "self"
+      },
+      {
+        "id": "final_blaze",
+        "zone": "attackPercent",
+        "value": 20,
+        "rankValues": [20, 25, 30, 35, 40],
+        "scope": "team",
+        "defaultActive": false,
+        "duration": 30,
+        "nonStackingKey": "final_blaze"
+      }
+    ]
+  },
+  {
+    "id": "old_fang",
+    "type": 1,
+    "quality": 4,
+    "icon": "",
+    "attack90": "462",
+    "secondaryStat": "critRate",
+    "secondary90": "12.15%",
+    "effects": [
+      {
+        "id": "bone_grip_bonus",
+        "zone": "typeBonus",
+        "damageType": "resonanceLiberation",
+        "scope": "self",
+        "value": 12,
+        "rankValues": [12, 15, 18, 21, 24]
+      },
+      {
+        "id": "bone_grip_crit_damage",
+        "zone": "critDamage",
+        "damageType": "resonanceLiberation",
+        "scope": "self",
+        "requiresSourceChar": "calcharo",
+        "value": 36,
+        "rankValues": [36, 45, 54, 63, 72],
+        "maxStacks": 3,
+        "defaultStacks": 0,
+        "defaultActive": false,
+        "duration": 30
+      },
+      {
+        "id": "bone_grip_lawless_zone",
+        "zone": "critRate",
+        "scope": "self",
+        "requiresSourceChar": "calcharo",
+        "value": 100,
+        "defaultActive": false
+      }
+    ]
   }
 ];

@@ -73,11 +73,6 @@ window.WUWA_PANEL_VIEW = (() => {
       return `${baseText} × (1${v ? ` + ${pct(v)}` : ""} +`;
     };
 
-    const baseFlatFormula = (baseText, arr) => {
-      const v = nonEchoSum(arr);
-      return `${baseText} × (1${v ? ` + ${pct(v)}` : ""}) +`;
-    };
-
     const pctFormulaLead = (arr) => {
       const terms = nonEchoEntries(arr).map(([, v]) => pct(v));
       return terms.length ? `${terms.join(" + ")} +` : "";
@@ -182,7 +177,7 @@ window.WUWA_PANEL_VIEW = (() => {
       const fixedDef = c.fixedStats?.defense;
       const rows = [
         { id: "hp", label: "生命", total: fmt(r.panel.displayHp), formula: `生命 = ${baseWithEchoFormula(tnum(b.hp), D.hpPct)}`, title: `角色基础 ${tnum(b.hp)}${D.hpPct.length ? ` × (1 + ${parts(D.hpPct, "%")})` : ""}${add(D.hpAdd)}`, fields: [{ key: "hpFlat" }, { key: "hpPct", suffix: "%" }] },
-        { id: "atk", label: "攻击", total: fmt(r.panel.displayAtk), formula: `攻击 = ${baseFlatFormula(`(${tnum(b.attack)} + ${tnum(w ? num(w.attack90) : 0)})`, D.atkPct)}`, title: `(${parts(D.atkFlat)})${D.atkPct.length ? ` × (1 + ${parts(D.atkPct, "%")})` : ""}${addParts(D.atkAdd)}`, fields: [{ key: "atkFlat" }] },
+        { id: "atk", label: "攻击", total: fmt(r.panel.displayAtk), formula: `攻击 = ${baseWithEchoFormula(`(${tnum(b.attack)} + ${tnum(w ? num(w.attack90) : 0)})`, D.atkPct)}`, title: `(${parts(D.atkFlat)})${D.atkPct.length ? ` × (1 + ${parts(D.atkPct, "%")})` : ""}${addParts(D.atkAdd)}`, fields: [{ key: "atkFlat" }, { key: "attackPct", suffix: "%" }] },
         fixedDef == null
           ? { id: "def", label: "防御", total: fmt(r.panel.displayDef), formula: `防御 = ${baseWithEchoFormula(tnum(b.defense), D.defPct)}`, title: `角色基础 ${tnum(b.defense)}${D.defPct.length ? ` × (1 + ${parts(D.defPct, "%")})` : ""}${add(D.defAdd)}`, fields: [{ key: "defFlat" }, { key: "defPct", suffix: "%" }] }
           : { id: "def", label: "防御", total: fmt(r.panel.displayDef), formula: `防御 = ${tnum(fixedDef)}`, title: tnum(fixedDef), fields: [] },
@@ -241,17 +236,17 @@ window.WUWA_PANEL_VIEW = (() => {
     function panelFormulaHTML(row) {
       const prefix = `${row.label} = `;
       const expr = row.formula.startsWith(prefix) ? row.formula.slice(prefix.length) : row.formula;
-      if (!expr) return `<span class="panel-entry-label">${esc(L.text(row.label))}</span><span class="panel-entry-equals"></span><span class="panel-entry-equation"></span>`;
-      return `<span class="panel-entry-label">${esc(L.text(row.label))}</span><span class="panel-entry-equals">=</span><span class="panel-entry-equation">${esc(L.text(expr))}</span>`;
+      if (!expr) return `<span class="panel-entry-label">${esc(L.stat(row.label))}</span><span class="panel-entry-equals"></span><span class="panel-entry-equation"></span>`;
+      return `<span class="panel-entry-label">${esc(L.stat(row.label))}</span><span class="panel-entry-equals">=</span><span class="panel-entry-equation">${esc(L.text(expr))}</span>`;
     }
 
     function panelEntryTableHTML(r, slot, idx) {
       const c = ch(slot.char);
       const rowData = panelEntryRows(r, slot);
-      const rows = rowData.map((row) => `<div class="panel-entry-row${row.removeKey ? " panel-entry-row--extra" : ""}" id="panel-row-${row.id}" tabindex="0" aria-label="${esc(L.sourceJoin(L.text(row.label), L.text(row.title || "无额外来源")))}">
+      const rows = rowData.map((row) => `<div class="panel-entry-row${row.removeKey ? " panel-entry-row--extra" : ""}" id="panel-row-${row.id}" tabindex="0" aria-label="${esc(L.sourceJoin(L.stat(row.label), L.text(row.title || "无额外来源")))}">
     <div class="panel-entry-formula" id="panel-formula-${row.id}">${panelFormulaHTML(row)}</div>
     <div class="panel-entry-echo-anchor"></div>
-    <div class="panel-entry-total"><span class="panel-entry-sep">=</span><span id="panel-total-${row.id}">${esc(row.total)}</span>${row.removeKey ? `<button type="button" class="panel-row-rm" data-act="panel-rm" data-slot="${idx}" data-key="${esc(row.removeKey)}" title="${esc(L.text("移除"))}" aria-label="${esc(L.text("移除"))}${esc(L.text(row.label))}">×</button>` : ""}</div>
+    <div class="panel-entry-total"><span class="panel-entry-sep">=</span><span id="panel-total-${row.id}">${esc(row.total)}</span>${row.removeKey ? `<button type="button" class="panel-row-rm" data-act="panel-rm" data-slot="${idx}" data-key="${esc(row.removeKey)}" title="${esc(L.text("移除"))}" aria-label="${esc(L.text("移除"))}${esc(L.stat(row.label))}">×</button>` : ""}</div>
     ${row.title ? `<span class="panel-entry-tip" id="panel-tip-${row.id}" role="tooltip">${esc(L.text(row.title))}</span>` : ""}
   </div>`).join("");
       const addOpts = availableAddKeys(c, slot);
@@ -286,7 +281,7 @@ window.WUWA_PANEL_VIEW = (() => {
         setHTML(`panel-formula-${row.id}`, panelFormulaHTML(row));
         setHTML(`panel-tip-${row.id}`, esc(row.title || ""));
         const el = document.getElementById(`panel-row-${row.id}`);
-        if (el) el.setAttribute("aria-label", L.sourceJoin(L.text(row.label), L.text(row.title || "无额外来源")));
+        if (el) el.setAttribute("aria-label", L.sourceJoin(L.stat(row.label), L.text(row.title || "无额外来源")));
       });
     }
 

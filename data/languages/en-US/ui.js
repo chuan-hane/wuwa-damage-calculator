@@ -34,7 +34,16 @@ window.WUWA_LANGUAGES.extend("en-US", {
     topbar: {
       githubAria: "Open GitHub repository",
       githubLabel: "GitHub",
-      languageAria: "Language"
+      languageAria: "Language",
+      editTeam: "Edit team",
+      closeTeam: "Close team",
+      confirmReset: "Restore the initial team and stats?",
+      showHits: "Show hits"
+    },
+    damageLabels: {
+      expected: "Avg. DMG",
+      crit: "Crit. DMG",
+      normal: "Non-Crit. DMG"
     },
     damageModes: {
       crit: "Crit Hit",

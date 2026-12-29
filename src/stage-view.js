@@ -217,7 +217,7 @@ window.WUWA_STAGE_VIEW = (() => {
 
     function formulaSourceOrigin(part) {
       const owner = part.charId ? L.charName(ch(part.charId)) : "";
-      const source = part.source ? L.sourceTitle(part.source) : "";
+      const source = part.static ? L.text(part.source) : L.sourceTitle(part.source);
       return [owner, source].filter(Boolean).join("·");
     }
 
@@ -267,20 +267,32 @@ window.WUWA_STAGE_VIEW = (() => {
       }).join("")}</div>`;
     }
 
-    function layerFieldsHTML() {
+    function resourceFieldsHTML(resources, idx) {
+      const bars = resources.filter((resource) => resource.kind === "value");
+      if (!bars.length) return "";
+      const fields = bars.map((resource) => {
+        const id = esc(resource.id);
+        const title = esc(L.resourceLabel(resource));
+        const min = esc(tnum(resource.min));
+        const max = esc(tnum(resource.max));
+        const filled = 100 * (resource.value - resource.min) / Math.max(1, resource.max - resource.min);
+        const attrs = `min="${min}" max="${max}" step="1" value="${esc(tnum(resource.value))}" data-slot="${idx}" data-key="${id}"`;
+        return `<div class="field resource-field">
+          <label for="resource-${id}">${title}<span class="cap">${min}–${max}</span></label>
+          <div class="resource-ctrl">
+            <input type="range" id="range-${id}" data-act="resource-range" ${attrs} aria-label="${title} (${min}-${max})" style="--filled:${filled}%" />
+            <input type="number" data-act="char-resource" ${attrs} id="resource-${id}" />
+          </div>
+        </div>`;
+      });
+      return `<div class="resource-field-row" style="--resource-field-count:${Math.min(bars.length, 4)}">${fields.join("")}</div>`;
+    }
+
+    function layerFieldsHTML(resources) {
       const oi = state.outputIdx;
       const s1 = state.slots[oi];
       const sk = selectedSkill(s1);
       let html = "";
-      const resources = resourceControlsForSlot(s1);
-      const valueResources = resources.filter((resource) => resource.kind === "value");
-      if (valueResources.length) {
-        html += `<div class="resource-field-row" style="--resource-field-count:${Math.min(valueResources.length, 4)}">`;
-        valueResources.forEach((resource) => {
-          html += `<div class="field"><label>${esc(L.resourceLabel(resource))} (${esc(tnum(resource.min))}-${esc(tnum(resource.max))})</label><input type="number" min="${esc(resource.min)}" max="${esc(resource.max)}" step="1" data-act="char-resource" data-slot="${oi}" data-key="${esc(resource.id)}" value="${esc(tnum(resource.value))}" /></div>`;
-        });
-        html += `</div>`;
-      }
       resources.filter((resource) => resource.kind !== "value").forEach((resource) => {
         const resourceName = L.text(resource.label || resource.id);
         html += `<div class="field toggle-field"><label class="buff toggle-card resource-toggle"><input type="checkbox" data-act="resource" data-slot="${oi}" data-key="${esc(resource.id || resource.label)}" ${resource.ready ? "checked" : ""} /> ${esc(L.hasText(resourceName))}</label></div>`;
@@ -611,12 +623,14 @@ window.WUWA_STAGE_VIEW = (() => {
       const langs = L.available();
       return `<section class="stage-topbar">
     <div class="stage-brand">
+      <svg class="soundmark" width="31" height="27" viewBox="0 0 32 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.55" stroke-linecap="round"><path d="M2 13v3m4-8v11m4-15v20m4-13v7M18 7v14m4-19v24m4-17v10m4-7v4"/></svg>
       <div>
         <h1>${esc(L.t("app.title"))}</h1>
-        <p>${esc(L.t("app.subtitle"))}</p>
+        <span class="edition">4.0</span>
       </div>
     </div>
     <div class="stage-actions">
+      <button type="button" class="restore" data-act="reset-all"><svg aria-hidden="true" height="15" width="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg>${esc(L.t("common.reset"))}</button>
       <a class="stage-github-link" href="https://github.com/chuan-hane/wuwa-damage-calculator" target="_blank" rel="noopener noreferrer" aria-label="${esc(L.t("topbar.githubAria"))}"><svg class="stage-github-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.64 0 8.13c0 3.59 2.29 6.64 5.47 7.72.4.08.55-.18.55-.39 0-.19-.01-.83-.01-1.5-2.01.38-2.53-.5-2.69-.96-.09-.24-.48-.96-.82-1.16-.28-.15-.68-.53-.01-.54.63-.01 1.08.59 1.23.83.72 1.23 1.87.88 2.33.67.07-.53.28-.88.51-1.08-1.78-.21-3.64-.91-3.64-4.02 0-.89.31-1.62.82-2.19-.08-.21-.36-1.04.08-2.16 0 0 .67-.22 2.2.84A7.49 7.49 0 0 1 8 3.92c.68 0 1.36.09 2 .27 1.53-1.06 2.2-.84 2.2-.84.44 1.12.16 1.95.08 2.16.51.57.82 1.3.82 2.19 0 3.12-1.87 3.81-3.65 4.02.29.25.54.74.54 1.51 0 1.09-.01 1.97-.01 2.24 0 .22.15.47.55.39A8.14 8.14 0 0 0 16 8.13C16 3.64 12.42 0 8 0Z"/></svg><span>${esc(L.t("topbar.githubLabel"))}</span></a>
       <label class="stage-language"><svg class="stage-language-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c2.3 2.5 3.5 5.5 3.5 9s-1.2 6.5-3.5 9c-2.3-2.5-3.5-5.5-3.5-9S9.7 5.5 12 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><select class="stage-language-select" data-act="language" aria-label="${esc(L.t("topbar.languageAria"))}">${langs.map((lang) => `<option value="${esc(lang.code)}" ${lang.code === state.lang ? "selected" : ""}>${esc(lang.shortLabel)}</option>`).join("")}</select></label>
     </div>
@@ -642,7 +656,7 @@ window.WUWA_STAGE_VIEW = (() => {
       if (!config) return [];
       return [
         staticFormulaSource("角色基础", L.stat(stat), config.base, "", false, true),
-        ...(stat === "attack" && w ? [staticFormulaSource(`${L.text("武器")}·${L.weaponName(w)}`, "攻击", w.attack90, "", false)] : []),
+        ...(stat === "attack" && w ? [staticFormulaSource(`${L.text("武器")}·${L.weaponName(w)}`, L.stat(stat), w.attack90, "", false)] : []),
         staticFormulaSource("属性树", statLabel(config.pctField, c), config.pct),
         sourceParts(sources, config.pctKey),
         staticFormulaSource("声骸", statLabel(config.pctField, c), es[config.pctKey]),
@@ -774,7 +788,7 @@ window.WUWA_STAGE_VIEW = (() => {
         }
       }
       if (isHarmonyResponse && !responseCanCrit) critCard.tip = "";
-      const defTip = formulaSourceTip([
+      const defTip = r.harmonyResponse?.ignoresDefense ? L.text("恒谐伤害无视防御") : formulaSourceTip([
         targetLevelSources(target),
         targetPercentSource("减防", r.defense?.manualDefShred, true),
         sourceParts(activeSources, "defShred"),
@@ -800,7 +814,7 @@ window.WUWA_STAGE_VIEW = (() => {
         amplifyCard,
         ...(isHarmonyResponse ? [] : [vulnCard]),
         critCard,
-        { k: L.text("防御系数"), v: `<b>${esc(fx(r.defFactor))}</b>`, sub: `${L.text("我")}${esc(tnum(state.enemy.charLevel))} / ${L.text("敌")}${esc(tnum(target.enemyLevel))}${L.text("级")}`, tip: defTip },
+        { k: L.text("防御系数"), v: `<b>${esc(fx(r.defFactor))}</b>`, sub: r.harmonyResponse?.ignoresDefense ? offsetDefenseSub(r.harmonyResponse) : `${L.text("我")}${esc(tnum(state.enemy.charLevel))} / ${L.text("敌")}${esc(tnum(target.enemyLevel))}${L.text("级")}`, tip: defTip },
         { k: L.text("抗性系数"), v: `<b>${esc(fx(r.resFactor))}</b>`, sub: esc(resSub), tip: resTip },
         finalCard,
       ];
@@ -1184,6 +1198,7 @@ window.WUWA_STAGE_VIEW = (() => {
     }
 
     function offsetDefenseSub(o) {
+      if (o.ignoresDefense) return L.text("防御无视") + " 100%";
       return `${L.text("我")}${tnum(state.enemy.charLevel)} / ${L.text("敌")}${tnum(o?.target?.enemyLevel ?? state.enemy.enemyLevel)}`;
     }
 
@@ -1197,6 +1212,7 @@ window.WUWA_STAGE_VIEW = (() => {
     }
 
     function offsetDefenseTip(o) {
+      if (o.ignoresDefense) return L.text("恒谐伤害无视防御");
       return formulaSourceTip([
         targetLevelSources(o.target),
         targetPercentSource("减防", state.enemy.defShred, true),
@@ -1234,6 +1250,7 @@ window.WUWA_STAGE_VIEW = (() => {
     }
 
     function offsetResponseLabels(o) {
+      if (o.formulaKind === "tuneConcord") return { damage: L.text("恒谐伤害"), multiplier: L.text("恒谐倍率") };
       if (o.formulaKind === "hackBreak") return { damage: L.text("骇破伤害"), multiplier: L.text("骇破倍率") };
       if (o.formulaKind === "tuneRupture") return { damage: L.text("震谐伤害"), multiplier: L.text("震谐倍率") };
       return { damage: L.text("谐度响应伤害"), multiplier: L.text("响应倍率") };
@@ -1356,7 +1373,6 @@ window.WUWA_STAGE_VIEW = (() => {
           detailLabel: e.enabled ? L.effect(e.def) : L.t("common.unselected"),
           sourceName: providerChar ? L.charName(providerChar) : outputName,
           value: effectValueHTML(r, availableKeys),
-          meta: "",
           values: hasDamageModes ? { crit: e.critHit, expected: e.expected, normal: e.normal } : null,
           split: "",
         };
@@ -1374,7 +1390,6 @@ window.WUWA_STAGE_VIEW = (() => {
           detailLabel,
           sourceName: providerChar ? L.charName(providerChar) : outputName,
           value: offsetValueHTML(r),
-          meta: "",
           values: hasDamageModes ? { crit: o.critHit, expected: o.expected, normal: o.normal } : null,
           split: "",
         };
@@ -1385,7 +1400,6 @@ window.WUWA_STAGE_VIEW = (() => {
         detailLabel: r.sk ? L.skillName(r.sk) : L.t("common.unselected"),
         sourceName: outputName,
         value: fmt(damageMode.value(r)),
-        meta: "",
         values: { crit: r.critHit, expected: r.expected, normal: r.normal },
         split: damageSplitHTML(r, damageMode.split),
       };
@@ -1399,24 +1413,34 @@ window.WUWA_STAGE_VIEW = (() => {
       return `<div class="result-mode-tabs" id="result-mode-tabs" role="group" aria-label="${esc(L.text("最终伤害"))}">${buttons}</div>`;
     }
 
-    function resultDamageLineHTML(data) {
-      if (!data.values) return "";
-      const modeKey = activeDamageMode();
-      const items = [["crit", "out-crit"], ["expected", "out-exp"], ["normal", "out-normal"]];
-      return `<div class="stage-damage-line">${items.map(([key, id]) =>
-        `<button type="button" class="dmg-line-btn${key === modeKey ? " on" : ""}" data-act="dmg-mode" data-mode="${key}">${DAMAGE_MODES[key].label} <b id="${id}">${fmt(data.values[key])}</b></button>`
-      ).join("")}</div>`;
+    function damageReadoutsHTML(data) {
+      if (!data.values) {
+        return `<div class="readout major only"><span>${esc(data.kindLabel)} · ${esc(data.sourceName)}</span><strong id="out-active">${esc(data.value)}</strong></div>`;
+      }
+      const active = activeDamageMode();
+      const ids = { expected: "out-exp", crit: "out-crit", normal: "out-normal" };
+      const modes = [active, ...Object.keys(ids).filter((key) => key !== active)];
+      return modes.map((key) => {
+        const value = fmt(data.values[key]);
+        const selected = key === active;
+        return `<button type="button" class="readout${selected ? " major" : ""}" data-act="dmg-mode" data-mode="${key}" aria-pressed="${selected}">
+          <span>${esc(L.t("damageLabels." + key))}</span>
+          <strong id="${ids[key]}">${selected ? `<span id="out-active">${value}</span>` : value}</strong>
+        </button>`;
+      }).join("");
     }
 
     function resultMainDisplayHTML(r) {
       const data = resultData(r);
+      const c = ch(state.slots[state.outputIdx].char);
+      const name = L.officialName("chars", c.id) || L.charName(c);
+      const split = data.split
+        ? `<details class="split-pop"><summary>${esc(L.t("topbar.showHits"))}</summary><div id="out-active-split">${data.split}</div></details>`
+        : "";
       return `<div class="result-main-display" id="result-main-display">
-        <span class="stage-kicker">${esc(data.kindLabel)} · ${esc(data.detailLabel)}</span>
-        <div class="stage-damage" id="out-active">${esc(data.value)}</div>
-        ${resultModeTabsHTML(r)}
-        ${resultDamageLineHTML(data)}
-        <div class="stage-result-meta" id="result-meta">${esc(data.meta)}</div>
-        <div id="out-active-split">${data.split}</div>
+        <div class="system-line"><span class="call-sign">${esc(name)}</span>${resultModeTabsHTML(r)}</div>
+        <div class="readouts" aria-live="polite">${damageReadoutsHTML(data)}</div>
+        <div class="source-line"><span class="skill-name">${esc(data.detailLabel)}</span>${split}</div>
         <span class="damage-dock-sentinel" id="damage-dock-sentinel" aria-hidden="true"></span>
       </div>`;
     }
@@ -1430,10 +1454,9 @@ window.WUWA_STAGE_VIEW = (() => {
       </div>`;
     }
 
-    function topbarOutputSetIconsHTML(slot) {
-      const ids = teamEchoSetIds(slot).filter(Boolean);
+    function outputSetIconsHTML(ids, className) {
       const names = ids.map(sonataDisplayName);
-      return `<span class="topbar-output-set-icons" title="${esc(names.join(" + "))}">${ids.map((id, i) => {
+      return `<span class="${className}" title="${esc(names.join(" + "))}">${ids.map((id, i) => {
         const name = sonataDisplayName(id);
         const separator = i ? `<span class="echo-set-plus">+</span>` : "";
         return `${separator}<span class="echo-set-chip" role="img" aria-label="${esc(name)}" title="${esc(name)}" data-tip="${esc(name)}">${sonataIconHTML(sonataById(id))}</span>`;
@@ -1454,11 +1477,12 @@ window.WUWA_STAGE_VIEW = (() => {
       const avatar = c.portrait
         ? `<img class="topbar-output-avatar" src="${esc(c.portrait)}" alt="" onerror="this.style.display='none'" />`
         : `<span class="topbar-output-avatar topbar-output-avatar--fallback">${esc(charName.slice(0, 1))}</span>`;
-      const setNames = teamEchoSetIds(slot).filter(Boolean).map(sonataDisplayName).join(" + ");
+      const sets = teamEchoSetIds(slot).filter(Boolean);
+      const setNames = sets.map(sonataDisplayName).join(" + ");
       const aria = [charName, build, setNames, leadName].filter(Boolean).join(" · ");
       return `<button type="button" class="topbar-output-slot${idx === state.outputIdx ? " on" : ""}" data-act="dock-output" data-slot="${idx}" aria-pressed="${idx === state.outputIdx ? "true" : "false"}" aria-label="${esc(aria)}">
       <span class="topbar-output-identity">${avatar}<b>${esc(charName)}</b><span class="topbar-output-build">${esc(build)}</span></span>
-      <span class="topbar-output-gear">${topbarOutputSetIconsHTML(slot)}<span class="topbar-output-lead" title="${esc(leadName)}">${esc(leadName)}</span></span>
+      <span class="topbar-output-gear">${outputSetIconsHTML(sets, "topbar-output-set-icons")}<span class="topbar-output-lead" title="${esc(leadName)}">${esc(leadName)}</span></span>
     </button>`;
     }
 
@@ -1496,16 +1520,57 @@ window.WUWA_STAGE_VIEW = (() => {
       return `<section class="stage-card settlement-stage" id="settlement-stage">${calcControlsHTML(r)}</section>`;
     }
 
+    function memberHTML(slot, idx) {
+      const c = ch(slot.char);
+      if (!c) {
+        return `<button type="button" class="member free" data-act="team-add" data-slot="${idx}">＋ ${esc(L.text("添加队友"))}</button>`;
+      }
+      const name = esc(L.charName(c));
+      const avatar = c.portrait ? `<img alt="" src="${esc(c.portrait)}">` : esc(c.name.slice(0, 1));
+      return `<button type="button" class="member" aria-pressed="${idx === state.outputIdx}" data-slot="${idx}" data-act="dock-output">
+        <span class="mini-art">${avatar}</span><b>${name}</b><span>${num(slot.seq)}+${num(slot.rank) || 1}</span>
+      </button>`;
+    }
+
+    function portraitHTML(c) {
+      return `<div class="portrait-plate" data-element="${esc(c.element)}">
+        <div class="orbit"></div><div class="orbit-two"></div><div class="rays"></div>
+        ${c.portrait ? `<img class="featured" alt="" src="${esc(c.portrait)}">` : ""}
+        <div class="portrait-name">
+          <div>${elementIconHTML(c.element)}<span>${esc(L.element(c.element))}</span><i></i>Lv. 90</div>
+          <strong>${esc(L.charName(c))}</strong>
+        </div>
+      </div>`;
+    }
+
+    function gearSummaryHTML(slot) {
+      const weapon = wp(slot.weapon);
+      const weaponIcon = weapon?.icon ? `<img alt="" src="${esc(weapon.icon)}">` : "";
+      const sets = teamEchoSetIds(slot).filter(Boolean);
+      const names = sets.map(sonataDisplayName).join(" + ");
+      const label = L.t(state.teamOpen ? "topbar.closeTeam" : "topbar.editTeam");
+      return `<button type="button" class="gear-summary" data-act="team-toggle" aria-expanded="${state.teamOpen}" aria-controls="team-editor">
+        <span class="gear-w">${weaponIcon}${esc(weapon ? L.weaponName(weapon) : L.t("common.none"))}</span>
+        <span class="gear-s">${outputSetIconsHTML(sets, "team-gear-set-icons")}<span>${esc(names)}</span></span>
+        <span class="edit-team"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 5h4m4 0h8M2 15h8m4 0h4"/><circle cx="8" cy="5" r="2.1"/><circle cx="12" cy="15" r="2.1"/></svg>${esc(label)}</span>
+      </button>`;
+    }
+
     function damageStageHTML(r) {
-      return `<section class="stage-card damage-stage damage-overview-stage" id="damage-result-source">
-    <div class="damage-hero">
-      ${resultMainHTML(r)}
-      <div class="hero-team">
-        ${teamCardsHTML()}
-      </div>
-    </div>
-    ${resultFormulaHTML(r)}
-  </section>`;
+      const slot = state.slots[state.outputIdx];
+      return `<section class="overview" id="damage-result-source">
+        <div class="damage-banner">
+          ${portraitHTML(ch(slot.char))}
+          <div class="operations">
+            <div class="members">${state.slots.map(memberHTML).join("")}</div>
+            ${resultMainHTML(r)}
+            ${gearSummaryHTML(slot)}
+          </div>
+        </div>
+        <div class="editor" id="team-editor"${state.teamOpen ? "" : " hidden"}>${teamCardsHTML()}</div>
+        ${settlementStageHTML(r)}
+        ${resultFormulaHTML(r)}
+      </section>`;
     }
 
     function panelStageHTML(r) {
@@ -1535,7 +1600,6 @@ window.WUWA_STAGE_VIEW = (() => {
     ${damageStageHTML(r)}
     <div class="stage-grid">
       <div class="stage-stack">
-        ${settlementStageHTML(r)}
         ${panelStageHTML(r)}
       </div>
       <div class="stage-stack">
@@ -1556,14 +1620,18 @@ window.WUWA_STAGE_VIEW = (() => {
       const levelOptions = fixedLevel
         ? `<option selected>${esc(L.text("固定"))}</option>`
         : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((level) => `<option value="${level}" ${level === curLv ? "selected" : ""}>${esc(L.t("common.levelShort", { value: level }))}</option>`).join("");
+      const resources = resourceControlsForSlot(s1);
+      const bars = resourceFieldsHTML(resources, oi);
       return `<div class="settlement-content">
-    <div class="card-head"><span>${esc(L.text("本次结算"))}</span><small>${esc(L.text("技能"))} / ${esc(L.text("入场"))} / ${esc(L.text("条件"))}</small></div>
-    <div class="skill-control-row">
-      <div class="field"><label>${esc(L.text("技能"))}</label><select data-act="skill" data-slot="${oi}">${skillOptions(s1)}</select></div>
-      <div class="field"><label>${esc(L.text("技能等级"))}${cat0 ? ` (${esc(L.category(cat0))})` : ""}</label><select ${levelAttrs}>${levelOptions}</select></div>
+    <div class="station${bars ? "" : " no-bars"}">
+      <div class="skill-control-row">
+        <div class="field"><label for="skill">${esc(L.text("技能"))}</label><select id="skill" data-act="skill" data-slot="${oi}">${skillOptions(s1)}</select></div>
+        <div class="field"><label for="skill-level" title="${esc(cat0 ? L.category(cat0) : "")}">${esc(L.text("技能等级"))}</label><select id="skill-level" ${levelAttrs}>${levelOptions}</select></div>
+      </div>
+      ${bars}
     </div>
+    <div id="layer-fields" class="field-grid field-grid--compact">${layerFieldsHTML(resources)}</div>
     <div id="dmg-type">${typeTagHTML(r)}</div>
-    <div id="layer-fields" class="field-grid field-grid--compact">${layerFieldsHTML()}</div>
   </div>`;
     }
 
@@ -1745,12 +1813,6 @@ window.WUWA_STAGE_VIEW = (() => {
         { key: "vulnerability", label: L.text("易伤%") },
         { key: "dmgReduction", label: L.text("受到伤害减少%") },
       ].filter(({ key }) => key in autoValues);
-      const reset = context.overrideActive
-        ? `<button type="button" class="panel-clear" data-act="target-reset">${esc(L.t("targets.resetAutomatic"))}</button>`
-        : "";
-      const moreHead = reset
-        ? `<div class="target-more-head">${reset}</div>`
-        : "";
       return `<div class="formula-target-controls formula-target-controls--expanded" id="target-controls">
     <div class="${primaryClass}">
       <label><span>${esc(L.t("targets.mode"))}</span><select data-act="target-mode">${modeOptions}</select></label>
@@ -1764,7 +1826,9 @@ window.WUWA_STAGE_VIEW = (() => {
     ${targetSummaryHTML(r, active)}
     ${gameplayControls}
     <div class="target-more-panel">
-      ${moreHead}
+      <div class="target-more-head" ${context.overrideActive ? "" : "hidden"}>
+        <button type="button" class="panel-clear" data-act="target-reset">${esc(L.t("targets.resetAutomatic"))}</button>
+      </div>
       <fieldset class="target-resistance-fieldset"><legend>${esc(L.t("targets.fullResistance"))}</legend><div class="target-resistance-grid">${resistanceInputs}</div></fieldset>
       ${extraFields.length ? `<div class="effect-controls formula-target-fields formula-target-modifiers">${extraFields.map(enemyField).join("")}</div>` : ""}
       <div class="target-updated">${esc(updatedAt)}</div>

@@ -60,7 +60,9 @@ window.WUWA_ICON_ASSETS = {
     "qingxiao": "assets/icons/characters/qingxiao.webp",
     "hsin": "assets/icons/characters/hsin.webp",
     "suoming": "assets/icons/characters/suoming.webp",
-    "lily": "assets/icons/characters/lily.webp"
+    "lily": "assets/icons/characters/lily.webp",
+    "anna": "assets/icons/characters/anna.webp",
+    "lucielle": "assets/icons/characters/lucielle.webp"
   },
   "weapons": {
     "autumntrace": "assets/icons/weapons/autumntrace.webp",
@@ -156,7 +158,10 @@ window.WUWA_ICON_ASSETS = {
     "thousandfold_deliverance": "assets/icons/weapons/thousandfold_deliverance.webp",
     "unspoken_rue": "assets/icons/weapons/unspoken_rue.webp",
     "blooming_jadehaven": "assets/icons/weapons/blooming_jadehaven.webp",
-    "lullaby": "assets/icons/weapons/lullaby.webp"
+    "lullaby": "assets/icons/weapons/lullaby.webp",
+    "nightmares_desire": "assets/icons/weapons/nightmares_desire.webp",
+    "meow": "assets/icons/weapons/meow.webp",
+    "old_fang": "assets/icons/weapons/old_fang.webp"
   },
   "sonatas": {
     "1": "assets/icons/sonatas/freezing_frost.webp",
@@ -195,7 +200,9 @@ window.WUWA_ICON_ASSETS = {
     "360235": "assets/icons/sonatas/lamp_of_nether_road.webp",
     "360236": "assets/icons/sonatas/heart_of_sworn_vigil.webp",
     "360237": "assets/icons/sonatas/flash_of_electric_reflection.webp",
-    "360238": "assets/icons/sonatas/flower_of_tinged_yearning.webp"
+    "360238": "assets/icons/sonatas/flower_of_tinged_yearning.webp",
+    "360239": "assets/icons/sonatas/thorns_of_ambition.webp",
+    "360240": "assets/icons/sonatas/vow_for_tomorrow.webp"
   },
   "elements": {
     "none": "assets/icons/elements/physical.webp",

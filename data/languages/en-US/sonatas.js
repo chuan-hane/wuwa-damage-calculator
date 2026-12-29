@@ -1532,6 +1532,71 @@ window.WUWA_LANGUAGES.extend("en-US", {
             }
           ]
         }
+      },
+      "360239": {
+        "name": "Thorns of Ambition",
+        "p2": {
+          "label": "Fusion DMG Bonus",
+          "trigger": "Always",
+          "excerpt": "Fusion DMG +10%",
+          "desc": "Fusion DMG + 10%"
+        },
+        "p5": {
+          "label": "ATK",
+          "trigger": "Cast Outro Skill with Truce and Compulsion",
+          "excerpt": "Outro Skill with Truce and Compulsion grants the next Intro Skill user +40% ATK",
+          "desc": "The Resonator gains Truce for 10s when they heal themselves. Inflicting Tune Concord - Shifting on an enemy grants the Resonator Compulsion for 10s. When the Resonator has both Truce and Compulsion, casting Outro Skill removes both Truce and Compulsion and increases the ATK of the incoming Resonator switched in with an Intro Skill by 40% for 15s or until they are switched out."
+        },
+        "lead": {
+          "echo": "Polemos",
+          "buffs": [
+            {
+              "label": "ATK",
+              "trigger": "Cast Outro Skill within 15s of summoning Polemos",
+              "excerpt": "Outro Skill within 15s grants the next Intro Skill user +10% ATK",
+              "desc": "Summon Polemos to attack enemies from the air, dealing 1 instance of 41.04% and 6 instances of 9.12% Fusion DMG, and then dive down to deal 177.84% Fusion DMG.\nCasting Outro Skill within 15s after summoning Polemos increases the incoming Resonator's ATK by 10.00% for 15s.\nCD: 20s"
+            }
+          ]
+        }
+      },
+      "360240": {
+        "name": "Vow for Tomorrow",
+        "p2": {
+          "label": "Healing Bonus",
+          "trigger": "Always",
+          "excerpt": "Healing +10%",
+          "desc": "Healing + 10%"
+        },
+        "p5": {
+          "label": "All-Attribute DMG Bonus",
+          "trigger": "Dusk and Dawn overlap",
+          "excerpt": "When Dusk and Dawn overlap, team All-Attribute DMG +0.01% per 0.1% Energy Regen, up to 25%",
+          "desc": "When the Resonator heals Resonators in the team, they gain Dusk for 3s. Each time they deduct their HP, they gain Dawn for 3s. When they have both Dusk and Dawn, both are removed, and all the nearby Resonators in the team gain 0.01% All-Attribute DMG Bonus for every 0.1% Energy Regen the Resonator has, up to 25%. This effect lasts for 30s."
+        },
+        "lead": {
+          "echo": "Reminiscence: Satoris",
+          "buffs": [
+            {
+              "label": "Energy Regen",
+              "trigger": "Equipped in the main slot",
+              "excerpt": "Main slot grants +10% Energy Regen",
+              "desc": "Cast Echo Skill to deal Spectro DMG equal to 9.40% of the Resonator's Max HP and summon 6 thunderbolts, each dealing Spectro DMG equal to 1.28% of the Resonator's Max HP.\nThe Resonator with this Echo equipped in their main slot gains 10.00% Energy Regen.\nCD: 20s"
+            }
+          ]
+        },
+        "leads": [
+          {
+            "echo": "Ceto",
+            "buffs": [
+              {
+                "label": "Spectro DMG Bonus",
+                "trigger": "Equipped in the main slot",
+                "excerpt": "Main slot grants +12% Spectro DMG Bonus",
+                "desc": "Summon Ceto to attack enemies, dealing 273.60% Spectro DMG.\nThe Resonator with this Echo equipped in their main slot gains 12.00% Spectro DMG Bonus.\nCD: 20s"
+              }
+            ]
+          }
+        ]
       }
     }
   }

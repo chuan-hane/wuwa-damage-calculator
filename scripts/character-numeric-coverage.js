@@ -4,6 +4,9 @@
 // validated by direct percentage-to-core matching. The official description
 // hash makes every wording or numeric change require a new review.
 const REVIEWED_CHAIN_NUMERIC_COVERAGE = {
+  "lucielle:3": { hash: "5b76dc83c538", refs: ["state:heartforge_ready", "resource:heartforge", "buff:b_reel_in_ready"], reason: "The first Liberation after 4s out of combat refills Heartforge before spending it. The 55 Concerto Energy and 15% HP payments affect setup and manually confirmed HP-loss effects." },
+  "lucielle:4": { hash: "1abafc7773e0", refs: ["skill:skill", "skill:c1_quick_draw", "state:quick_draw_ready", "buff:k4_quick_draw"], reason: "The 50% increase applies to Rod Technique healing. Quick Charge enables another Quick-Draw Duel hit, and only this extra hit receives the 30% multiplier increase." },
+  "lucielle:6": { hash: "4eec9dcb4bb0", refs: ["skill:lib", "buff:k6_lib_multiplier", "buff:k6_lib_crit_damage"], reason: "Liberation receives a 40% multiplier increase and 3.125% Crit. DMG per 1% excess Energy Regen. The 10% out-of-combat restoration only affects Resonance Energy." },
   "lily:1": { hash: "42e927727bdf", refs: ["buff:b_dream_aroma_atk"], reason: "Each allied Intro Skill grants two Dream Aroma stacks at Sequence 1. The calculator uses the stacks held at the selected hit. Interruption immunity affects survival." },
   "lily:3": { hash: "6be8a5e14549", refs: ["resource:dream_perfume", "resource:dreambell_chime", "skill:intro_eternal"], reason: "The extra 170 Dream Perfume and the faster Dreambell Chime gain change how soon actions unlock. The calculator uses the current resource values. The extra Concerto and Resonance Energy affect rotation." },
   "lily:4": { hash: "129ed1b6d8b3", refs: ["state:slumberland"], reason: "The 30% increase applies to Slumberland healing." },
@@ -127,7 +130,7 @@ const REVIEWED_SKILL_NUMERIC_COVERAGE = {
   "lily:1006303": { hash: "a12c883ae789", refs: ["buff:b_dream_aroma_atk"], reason: "Each Dream Aroma stack converts Energy Regen above 190% at 0.1% ATK per point, capped at 7%. The four-stack data stores the 0.4 rate and 28% cap before prorating by stacks." },
   "lily:1006307": { hash: "b96c01dab53f", refs: ["buff:b_silvered_dream_atk", "buff:b_silvered_dream_cr", "buff:b_silvered_dream_cd"], reason: "The Unison Boon ATK conversion uses a 0.1 rate and a 7% cap per stack. Echo Skill Crit. Rate and Crit. DMG convert at 0.1% and 0.2% per 0.7 points of Energy Regen above 190%, capped at 10% and 20%." },
   "hsin:1006105": {
-    "hash": "d87183145c77",
+    "hash": "963b9eb1a52b",
     "refs": [
       "resource:thunderglow",
       "resource:unison_boon",
