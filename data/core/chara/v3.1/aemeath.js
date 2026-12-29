@@ -414,6 +414,9 @@ WUWA.register({
     {
       "id": "mode_1",
       "kind": "mode",
+      "resetOnChange": {
+        "buffs": ["b_between_tune_cd", "b_between_fusion_cd", "k3_between_tune_cd", "k3_between_fusion_cd"]
+      },
       "required": true,
       "defaultValue": "mode_1_option_1",
       "options": [
@@ -653,6 +656,8 @@ WUWA.register({
     },
     {
       "id": "b_outro_tune_base",
+      "maxStacks": 1,
+      "defaultStacks": 1,
       "zone": "amplify",
       "value": 10,
       "scope": "team",
@@ -663,6 +668,8 @@ WUWA.register({
     },
     {
       "id": "b_outro_tune_shift",
+      "confirmForRecipient": true,
+      "requiresBuffStacks": { "id": "b_outro_tune_base", "stacks": 1 },
       "zone": "amplify",
       "value": 10,
       "scope": "team",
@@ -673,6 +680,8 @@ WUWA.register({
     },
     {
       "id": "b_outro_fusion_base",
+      "maxStacks": 1,
+      "defaultStacks": 1,
       "zone": "amplify",
       "value": 10,
       "scope": "team",
@@ -683,6 +692,8 @@ WUWA.register({
     },
     {
       "id": "b_outro_fusion_burst",
+      "confirmForRecipient": true,
+      "requiresBuffStacks": { "id": "b_outro_fusion_base", "stacks": 1 },
       "zone": "amplify",
       "value": 10,
       "scope": "team",

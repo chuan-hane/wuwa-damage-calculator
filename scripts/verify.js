@@ -114,6 +114,7 @@ const validEventKeys = new Set([
   "shield", "heal", "consumeConcerto",
   "applyAeroErosion", "applySpectroFrazzle", "applyGlacioChafe", "applyElectroFlare", "applyHavocBane", "applyFusionBurst", "applyPhotochromicFlux",
   "applyObservationMark", "enterReincarnation", "gainLesserYang",
+  "applyTuneConcordShifting", "applyTuneRuptureShifting",
   "gainUnison", "unisonResponse",
 ]);
 const validCharIds = new Set(window.WUWA.order);
@@ -136,6 +137,7 @@ function validateBuffShape(owner, b, siblingIds, bad) {
   }
   if (b.requiresSourceStat && !validScaleStats.has(b.requiresSourceStat.stat)) bad.push(`${owner}: requiresSourceStat.stat ${b.requiresSourceStat.stat} unsupported`);
   validateEvents(`${owner}: triggerEvents`, b.triggerEvents, bad);
+  validateEvents(`${owner}: requiresSourceEvents`, b.requiresSourceEvents, bad);
   for (const rule of [].concat(b.triggerRules || [])) validateEvents(`${owner}: triggerRules.events`, rule.events, bad);
   for (const charId of [].concat(b.requiresChar || [], b.requiresSourceChar || [], b.requiresActiveChar || [])) {
     if (!validCharIds.has(charId)) bad.push(`${owner}: character reference ${charId} missing`);
@@ -370,9 +372,9 @@ function initialRenderCompletes() {
   const html = String(board.innerHTML);
   const damageIdx = html.indexOf('id="out-active"');
   const resultModeTabsIdx = html.indexOf('id="result-mode-tabs"');
-  const heroTeamIdx = html.indexOf('class="hero-team"');
-  const overviewIdx = html.indexOf('class="stage-card damage-stage damage-overview-stage"');
-  const overviewEndIdx = html.indexOf("</section>", overviewIdx);
+  const membersIdx = html.indexOf('class="members"');
+  const editorIdx = html.indexOf('id="team-editor"');
+  const overviewIdx = html.indexOf('class="overview"');
   const stageGridIdx = html.indexOf('class="stage-grid"');
   const targetIdx = html.indexOf('id="target-controls"');
   const settlementIdx = html.indexOf('id="settlement-stage"');
@@ -385,21 +387,28 @@ function initialRenderCompletes() {
   assert(html.includes('class="stage-language"') && html.includes('class="stage-language-icon"') && html.includes('class="stage-language-select" data-act="language"') && html.includes('value="zh-CN"') && html.includes('value="en-US"') && html.includes('value="ko"') && html.includes('value="ja-JP"'), "topbar should render an icon language dropdown");
   assert(html.includes('class="stage-github-link"') && html.includes('class="stage-github-icon"') && html.includes("https://github.com/chuan-hane/wuwa-damage-calculator"), "topbar should link to the GitHub repository with its mark");
   assert((html.match(/data-act="echo-detail"/g) || []).length === 3 && html.includes("详细声骸模式"), "team cards should render detailed echo mode switches");
-  assert(html.includes('id="damage-dock-sentinel"') && html.indexOf('id="damage-dock-sentinel"') < heroTeamIdx, "damage dock trigger should sit at the end of the left damage summary");
-  assert((html.match(/data-act="dock-output"/g) || []).length === 3 && html.includes("topbar-output-build") && html.includes("topbar-output-set-icons") && html.includes("topbar-output-lead"), "fixed damage dock should expose three output slots with build and Echo summaries");
+  const sentinelIdx = html.indexOf('id="damage-dock-sentinel"');
+  assert(sentinelIdx > damageIdx && sentinelIdx < editorIdx, "damage dock trigger should sit at the end of the damage summary");
+  const dock = html.slice(html.indexOf('id="topbar-damage-dock"'), overviewIdx);
+  const members = html.slice(membersIdx, resultModeTabsIdx);
+  assert((members.match(/data-act="dock-output"/g) || []).length === 3, "the banner should provide all three output buttons");
+  assert(html.includes('data-act="team-toggle"') && html.includes('id="team-editor" hidden') && html.includes('data-act="reset-all"'), "team editor should be collapsed initially with edit and reset controls accessible");
+  assert((dock.match(/data-act="dock-output"/g) || []).length === 3 && dock.includes("topbar-output-build") && dock.includes("topbar-output-set-icons") && dock.includes("topbar-output-lead"), "fixed damage dock should expose three output slots with build and Echo summaries");
   const formulaHeadIdx = html.indexOf('class="result-formula-head"');
   const targetStageIdx = html.indexOf('class="target-stage"');
-  assert(damageIdx >= 0 && targetStageIdx > damageIdx && targetIdx > targetStageIdx && formulaHeadIdx > targetIdx && formulaIdx > formulaHeadIdx && overviewEndIdx > formulaIdx && settlementIdx > overviewEndIdx, "the gameplay target block should sit above the separate formula heading and cards");
-  assert(resultModeTabsIdx > damageIdx && heroTeamIdx > resultModeTabsIdx, "the compact result-mode switch should sit below the large result inside the left result column");
-  assert(stageGridIdx > overviewEndIdx && settlementIdx > stageGridIdx && panelIdx > settlementIdx && buffIdx > panelIdx, "settlement should lead the left grid column above the character panel while Buff starts in the right column");
+  assert(damageIdx >= 0 && targetStageIdx > settlementIdx && targetIdx > targetStageIdx && formulaHeadIdx > targetIdx && formulaIdx > formulaHeadIdx && stageGridIdx > formulaIdx, "the gameplay target block should sit above the separate formula heading and cards");
+  assert(membersIdx > overviewIdx && resultModeTabsIdx > membersIdx && damageIdx > resultModeTabsIdx && editorIdx > damageIdx, "team slots, mode tabs, damage and team settings should appear in order");
+  assert(panelIdx > stageGridIdx && buffIdx > panelIdx, "the lower columns should contain the character panel and Buff list");
+  assert(html.includes('class="panel-echo-box"') && html.includes('data-key="attackPct"') && html.includes('data-key="atkFlat"'), "the framed Echo column should accept both percentage and flat ATK");
+  assert(html.includes('class="buff-face buff-gear"') && html.includes('data-act="resource-range"') && html.includes('data-act="char-resource"'), "equipment Buffs need source icons and resource sliders must keep direct numeric input");
   assert(overviewIdx >= 0 && formulaIdx > overviewIdx, "the unified result and formula should share the first card");
-  assert(skillDetailIdx > settlementIdx, "skill detail should stay inside the original settlement block below the formula");
+  assert(skillDetailIdx > settlementIdx && skillDetailIdx < targetIdx, "skill detail should stay in settlement before target settings");
   assert(html.includes('class="skill-control-row"') && html.indexOf('data-act="skill"') > html.indexOf('class="skill-control-row"') && html.indexOf('data-act="skilllevel"') > html.indexOf('class="skill-control-row"'), "skill and skill level controls should share one row");
   assert(!html.includes('class="mode-tabs"'), "top-right damage mode tabs should not render");
   assert(!html.includes('class="pos-num"'), "top output selector should not render slot numbers");
   assert(!html.includes("damage-formula-panel"), "old formula panel wrapper should not be rendered");
   assert(html.includes('id="result-mode-tabs"') && html.includes('data-mode="skill"') && html.includes('data-mode="effect"') && html.includes('data-mode="offset"'), "the top workbench should expose skill, effect, and offset result modes");
-  assert(html.includes('class="stage-card settlement-stage"') && html.indexOf('class="stage-card settlement-stage"') > overviewEndIdx && !html.includes('class="damage-lower') && !html.includes("其它伤害 · 独立结算"), "settlement should render as its own stage card after the result card");
+  assert(html.includes('class="stage-card settlement-stage"') && settlementIdx > editorIdx && !html.includes('class="damage-lower') && !html.includes("其它伤害 · 独立结算"), "settlement should render below the team editor");
   assert(html.includes('data-act="skill"') && !html.includes("result-inline-controls") && !html.includes("result-mode-parameters"), "skill mode should retain the original settlement controls without redundant mode parameters");
   assert(!html.includes("减防0%"), "compact damage formulas should not render zero defense shred");
   assert(!html.includes('data-act="offset-char-level"'), "offset calculator should not expose player level selection");
@@ -416,10 +425,10 @@ function initialRenderCompletes() {
   __T.render();
   const offsetPage = String(board.innerHTML);
   const offsetControlsIdx = offsetPage.indexOf('id="result-inline-controls"');
-  const offsetHeroTeamIdx = offsetPage.indexOf('class="hero-team"');
+  const offsetGearIdx = offsetPage.indexOf('class="gear-summary"');
   assert(offsetPage.includes('class="result-inline-controls"') && offsetPage.includes("谐度破坏伤害"), "offset mode should expose base Tune Break controls without specialist teammates");
   assert(offsetPage.includes('data-act="offset-cost"'), "offset mode should expose target Cost selection");
-  assert(offsetControlsIdx > offsetPage.indexOf('id="result-mode-tabs"') && offsetHeroTeamIdx > offsetControlsIdx, "offset controls should sit below the compact result switch inside the left result column");
+  assert(offsetControlsIdx > offsetPage.indexOf('id="result-mode-tabs"') && offsetGearIdx > offsetControlsIdx, "offset controls should sit below the compact result switch before the gear summary");
   assert(!offsetPage.includes('class="result-mode-parameters"') && offsetPage.includes('class="stage-card settlement-stage"') && offsetPage.includes('data-act="skill"'), "offset controls should leave the formula clean while the standalone settlement card remains visible");
   const offsetHtml = offsetPage.slice(offsetPage.indexOf('id="result-formula"'), offsetPage.indexOf("</section>", offsetPage.indexOf('id="result-formula"')));
   const offsetFormulaCardsHtml = offsetHtml.slice(offsetHtml.indexOf('class="result-formula-head"'));
@@ -444,7 +453,7 @@ function skillSelectorUsesSelectedLevelMultiplier() {
   __T.render();
   const html = String(board.innerHTML);
   const detailStart = html.indexOf('<div id="dmg-type"');
-  const detailHtml = html.slice(detailStart, html.indexOf('<div id="layer-fields"', detailStart));
+  const detailHtml = html.slice(detailStart, html.indexOf('</section>', detailStart));
   assert(html.includes('<option value="na1" selected>第一段 (45.5%)</option>'), "skill selector should show the selected level's actual multiplier");
   assert(!detailHtml.includes('class="formula"') && !detailHtml.includes("0.68452") && !detailHtml.includes("66.47% ×"), "skill detail should hide the internal level-10 conversion formula");
 
@@ -466,7 +475,7 @@ function splitDamageRendersUnderMainDamage() {
   let damageIdx = html.indexOf('id="out-active"');
   let splitIdx = html.indexOf('class="damage-split');
   let metricIdx = html.indexOf('id="metric-strip"');
-  let splitHtml = html.slice(splitIdx, html.indexOf('<div class="hero-team">', splitIdx));
+  let splitHtml = html.slice(splitIdx, html.indexOf('</details>', splitIdx));
   assert(splitIdx > damageIdx && splitIdx < metricIdx, "split damage should render below the large damage number and above metric cards");
   assert(splitHtml.includes("分段伤害：") && !splitHtml.includes("分段公式：") && !splitHtml.includes("23.86% × 6"), "split damage block should not show the percentage formula row");
 
@@ -475,7 +484,7 @@ function splitDamageRendersUnderMainDamage() {
   html = String(board.innerHTML);
   splitIdx = html.indexOf('class="damage-split');
   metricIdx = html.indexOf('id="metric-strip"');
-  splitHtml = html.slice(splitIdx, html.indexOf('<div class="hero-team">', splitIdx));
+  splitHtml = html.slice(splitIdx, html.indexOf('</details>', splitIdx));
   assert(splitHtml.includes("Split DMG:") && !splitHtml.includes("Split formula:") && !splitHtml.includes("分段公式"), "split damage labels should stay localized and omit the percentage formula");
 }
 
@@ -545,13 +554,15 @@ function targetSelectionInterface() {
   assert(html.includes('class="element-badge"><span class="element-icon element-icon--spectro"'), "skill element should use the same shared component as target controls and summary");
   assert(html.includes('id="target-summary"') && appSource.includes('replaceOuterHTML("target-summary", targetSummaryHTML(r))'), "target summary should refresh immediately with target-level and resistance input changes");
   assert(css.includes(".target-stage") && css.includes(".formula-target-toggle {\n  align-self: end;"), "the gameplay block should align the selectors and More button on the same baseline");
-  assert(css.includes("grid-template-columns: repeat(4, auto) auto;") && css.includes("justify-content: start;"), "the gameplay selectors should size to their content instead of stretching across the row");
-  assert(css.includes(".formula-target-primary select,\n.target-buff-controls select {\n  appearance: none;") && css.includes("background-image:\n    linear-gradient(45deg, transparent 50%, var(--muted) 50%)"), "the gameplay selectors should reuse the standard custom caret style");
+  assert(/\.formula-target-primary\s*\{[^}]*justify-content: start;[^}]*display: flex;[^}]*flex-wrap: wrap;/.test(css), "the gameplay selectors should align at the start and wrap when necessary");
+  assert(css.includes(".formula-target-primary select,\n.target-buff-controls select {\n  appearance: none;") && css.includes("background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%)"), "the gameplay selectors should reuse the standard custom caret style");
   assert(css.includes(".element-icon {") && css.includes("width: 1em;") && css.includes("height: 1em;") && css.includes(".element-icon-image {") && css.includes("filter: grayscale(1) brightness(0.55) contrast(10);") && css.includes(".element-icon--aero {") && css.includes(".element-icon--none {") && !css.includes(".target-control-icon--element") && !css.includes(".target-resistance-icon {"), "all attribute icons should share one high-contrast element treatment, including the neutral option");
   assert(html.includes("→ 目标 "), "target summary should label the text after the arrow as the target");
   assert(css.includes(".combo-btn {") && css.includes(".combo-pop {") && css.includes(".combo-search {") && css.includes(".combo-opt {") && css.includes(".target-choice.show-preview .target-choice-tooltip {") && appSource.includes("showTargetChoicePreview"), "icon target selectors should reuse the character and weapon combo component while keeping floating Buff previews");
   assert(!css.includes(".target-choice-toggle {") && !css.includes(".target-choice-pop {") && !css.includes("background: rgba(54, 54, 54, 0.82);"), "target selectors should not maintain a separate popup skin");
-  assert(css.includes(".formula-target-field .combo-btn,\n.target-buff-select .combo-btn {\n  height: 30px;\n  min-height: 30px;") && css.includes(".formula-target-field .combo-ic,\n.target-buff-select .combo-ic {\n  width: 22px;\n  height: 22px;"), "target combo icons should use the compact weapon size without increasing the 30px control height");
+  const targetControls = /\.formula-target-field \.combo-btn,\s*\.target-buff-select \.combo-btn\b[^{]*\{[^}]*\bheight:\s*35px;[^}]*min-height:\s*35px;/;
+  const targetIcons = /\.formula-target-field \.combo-ic,\s*\.target-buff-select \.combo-ic\s*\{[^}]*width:\s*22px;[^}]*height:\s*22px;/;
+  assert(targetControls.test(css) && targetIcons.test(css), "target and Buff pickers should use 22px icons within the shared 35px controls");
   assert(html.includes('class="combo target-choice target-picker-combo"') && html.includes('class="combo-btn target-picker-trigger"') && targetPickerHTML(html).includes('class="combo-search"') && targetPickerHTML(html).includes('class="combo-list"'), "target attributes should use the complete character and weapon combo structure");
   assert(!html.includes('class="res-help') && !html.includes("目标属性抗性参考"), "the old resistance reference table should be removed");
   assert(targetLevelHTML(html).includes('data-act="target-level"') && !targetLevelHTML(html).includes("disabled") && !html.includes('data-act="target-resistance"'), "Open World enemy level should stay editable in the primary gameplay row while six-resistance overrides stay inside More");
@@ -1199,6 +1210,8 @@ function japaneseRenderCompletes() {
   assert(html.includes("<h1>鳴潮 / Wuthering Waves Damage Calculator</h1>"), "topbar should render the Japanese title with the full English calculator name");
   assert(html.includes('aria-label="GitHub リポジトリを開く"'), "Japanese topbar should localize the GitHub repository link label");
   assert(html.includes("共鳴者ステータス"), "panel heading should render in Japanese");
+  assert(html.includes('id="panel-formula-atk"><span class="panel-entry-label">攻撃力</span>'), "Japanese ATK row must use its stat name");
+  assert(html.includes("スキルツリー · 攻撃力%") && !html.includes("属性树 · 攻撃力%"), "Japanese ATK breakdown must localize the skill tree");
   assert(html.includes("今回の攻撃 Buff"), "buff heading should render in Japanese");
   assert(html.includes("最終ダメージ") && html.includes("スキルダメージ") && html.includes("オフセット体系"), "unified result modes should render in Japanese");
   assert(html.includes("今汐") && html.includes("歳華調和"), "Japanese render should use Japanese character and weapon names");
@@ -1439,14 +1452,14 @@ function formulaStripResponsiveCss() {
   assert(responsiveIdx > metricBaseIdx, "metric strip responsive rules should follow the base style so they override it");
   assert(css.includes(".metric-strip {\n  --formula-gap: 16px;\n  display: flex;") && !css.includes(".effect-mini-strip"), "all wide formula strips should use the same flexible row component");
   assert(css.includes("flex: 1 1 max-content;"), "formula cards should distribute width from their rendered content length");
-  assert(css.includes("width: min(100%, 360px);") && css.includes("height: 30px;") && css.includes("font-size: var(--font-sm);"), "the result-mode switch should stay compact inside the result column");
+  assert(/\.result-mode-tabs\s*\{[^}]*display: flex;[^}]*flex-wrap: wrap;/.test(css) && css.includes(".result-mode-tab.on:after"), "the mode switch should wrap and highlight the active result");
   assert(css.includes(".result-inline-controls {") && css.includes("grid-template-columns: minmax(0, 1.55fr) minmax(92px, 0.8fr);") && css.includes(".result-inline-controls--effect {") && css.includes(".result-inline-controls--effect-rage {") && !css.includes(".result-mode-parameters") && css.includes(".result-formula {") && css.includes(".settlement-content {") && !css.includes(".damage-lower") && !css.includes(".damage-control-stack"), "effect and offset controls should share the compact result area while formulas and settlement keep their own sections");
   assert(css.includes(".formula-card {\n  position: relative;\n  min-width: 0;") && css.includes("max-width: 100%;\n  overflow-wrap: anywhere;") && !css.includes(".effect-mini-card"), "all formula modes should share one constrained card component");
   assert(stageView.includes("function formulaCardHTML") && stageView.includes("function formulaStripHTML") && !stageView.includes("miniCardHTML") && !stageView.includes("effect-mini-strip"), "skill, effect, and offset formulas should use one card renderer and one strip renderer");
-  assert(css.includes(".target-stage {\n  display: grid;") && css.includes(".formula-target-fields {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;") && css.includes(".formula-target-controls .effect-field input {\n  width: 72px;\n  height: 30px;") && css.includes(".formula-target-toggle {\n  align-self: end;\n  width: auto;\n  min-width: 64px;"), "the gameplay block should use compact controls with a baseline-aligned More button");
-  assert(css.includes("grid-template-columns: repeat(4, auto) auto;") && css.includes("grid-template-columns: repeat(5, auto) auto;") && css.includes("grid-template-columns: repeat(6, auto) auto;"), "all gameplay modes should size target controls to their content");
+  assert(/\.target-stage\s*\{[^}]*display: grid;/.test(css) && css.includes(".formula-target-fields {\n  display: flex;\n  align-items: center;\n  flex-wrap: wrap;") && css.includes(".formula-target-controls .effect-field input {\n  width: 72px;\n  height: 30px;") && css.includes(".formula-target-toggle {\n  align-self: end;\n  width: auto;\n  min-width: 64px;"), "the gameplay block should use compact controls with a baseline-aligned More button");
+  assert(css.includes(".formula-target-primary > .formula-target-pick") && css.includes("flex: 2 1 190px;") && css.includes("flex: 1 1 90px;"), "the target picker should get more space than the level and Cost controls");
   assert(css.includes(".formula-target-level input {\n  width: 72px;"), "enemy level should stay compact while other gameplay controls size to content");
-  assert(css.includes(".formula-target-cost {\n    grid-column: 1 / -1;"), "the gameplay Cost control should stack at compact widths");
+  assert(/\.formula-target-primary > \.formula-target-cost\s*\{\s*flex: 1 1 28%;/.test(css), "the gameplay Cost selector should share the compact row");
   assert(!css.includes(".result-formula-summary"), "the formula title row should not restore the textual equation");
   assert(css.includes(".metric-card span {\n  display: block;\n  min-width: 0;") && css.includes("line-height: 1.25;\n  overflow-wrap: anywhere;"), "metric card labels should wrap inside formula cards");
   assert(css.includes(".metric-card b {\n  display: block;") && css.includes("font-variant-numeric: tabular-nums;\n  overflow-wrap: anywhere;"), "metric card values should wrap internally before the cards wrap");
@@ -1457,13 +1470,13 @@ function formulaStripResponsiveCss() {
 function topbarSticksToViewportTop() {
   const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
   const appSrc = fs.readFileSync(path.join(root, "src/app.js"), "utf8");
-  assert(css.includes("--topbar-y-pad: 0px;"), "fixed topbar should sit flush with the viewport top");
-  assert(css.includes("--font-page-title: 22px;"), "fixed topbar title should stay visually prominent");
-  assert(css.includes("--topbar-base-h: 62px;") && css.includes("--topbar-h: var(--topbar-base-h);"), "stage shell should reserve enough space for the fixed topbar base row");
-  assert(css.includes("padding: 0 var(--page-x-pad) var(--page-y-pad);"), "stage page padding should not reintroduce a top gap above the fixed topbar");
-  assert(/\.stage-shell\s*\{[^}]*display:\s*grid;[^}]*gap:\s*var\(--stage-gap\);/s.test(css), "top-level stage cards should use the shared stage gap");
-  assert(/\.stage-grid\s*\{[^}]*margin-top:\s*0;/s.test(css), "the lower grid should rely on the shared stage gap instead of adding a second margin");
-  assert(css.includes(".stage-topbar {\n  position: fixed;") && css.includes("border-radius: 0 0 14px 14px;"), "fixed topbar should have square top corners when attached to the viewport top");
+  assert(/\.stage-topbar\s*\{[^}]*position: sticky;[^}]*top: 0;/.test(css), "the topbar should stick flush to the viewport");
+  assert(css.includes("--font-page-title: 17px;") && css.includes("font-size: var(--font-page-title);"), "the topbar should use the workbench title size");
+  assert(/\.stage-topbar\s*\{[^}]*min-height: 60px;[^}]*border-radius: 0;/.test(css), "the topbar should sit in the page flow with square edges");
+  assert(css.includes("padding: 0 var(--page-x-pad) 48px;"), "the page should have no gap above the topbar");
+  assert(/\.stage-shell\s*\{[^}]*display: grid;[^}]*container-type: inline-size;/.test(css), "the workbench should retain its responsive grid");
+  assert(/\.stage-grid\s*\{[^}]*margin-top: var\(--stage-gap\);[^}]*gap: var\(--stage-gap\);/.test(css), "the lower columns should use the shared gap");
+  assert(/\.panel-echo-box\s*\{[^}]*box-shadow: inset 0 0 0 1px/.test(css), "the Echo input column should keep its own frame");
   assert(css.includes(".topbar-damage-dock") && css.includes(".topbar-damage-dock[hidden]") && css.includes(".topbar-output-slots") && css.includes(".topbar-output-slot.on"), "fixed topbar should expose a collapsible damage dock with selectable output slots");
   assert(css.includes(".topbar-damage-summary {\n  min-height: 42px;\n  display: flex;\n  align-items: center;") && /\.topbar-output-slot\s*\{[^}]*height:\s*42px;[^}]*min-height:\s*42px;[^}]*display:\s*flex;[^}]*align-items:\s*center;/s.test(css), "fixed damage and output summaries should share one compact aligned row");
   assert(/\.topbar-damage-summary b\s*\{[^}]*font-size:\s*28px;/s.test(css) && /\.topbar-output-avatar\s*\{[^}]*width:\s*28px;[^}]*height:\s*28px;/s.test(css) && /\.topbar-output-identity b\s*\{[^}]*font-size:\s*var\(--font-md\);/s.test(css), "fixed damage value and compact character summaries should remain readable while scrolling");
@@ -1527,7 +1540,7 @@ function betaVersionBadgesRender() {
     assert(html.includes("echo-detail-set-combo") && html.includes(betaLabel), "detailed echo selectors should expose beta version labels");
     const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
     assert(css.includes(".beta-version-badge") && css.includes("font-size: var(--font-xs);") && css.includes("left: 16px;") && css.includes("transform: translateY(-50%);"), "beta badges should use the project minimum font size and sit on the top-left card border");
-    assert(!css.includes(".team-card.on::before") && css.includes(".team-card.on {\n  border-color: #20211e;"), "selected team card should highlight the whole border instead of drawing a side bar");
+    assert(!css.includes(".team-card.on::before") && css.includes(".team-card.on {\n  border-color: #b49762;"), "selected team card should highlight the whole border instead of drawing a side bar");
   } finally {
     window.WUWA_LANGUAGES.extend("zh-CN", {
       data: {
@@ -1596,13 +1609,14 @@ function characterPickerSortsNewestFirst() {
     const id = match[1];
     if (window.WUWA.chars[id] && !picked.includes(id)) picked.push(id);
   }
-  assert(!Object.values(window.WUWA.chars).some((c) => c.betaVersion), "released v3.8 data should leave no beta characters mounted");
-  expectEqual(picked[0], "lily", "character picker should list Lily first");
-  assert(["hsin", "suoming"].every((id) => picked.slice(1, 3).includes(id)), "stable 3.7 characters should follow Lily");
-  assert(["qingxiao", "jingran"].every((id) => picked.slice(3, 5).includes(id)), "stable 3.6 characters should follow 3.7");
-  const v35 = new Set(picked.slice(5, 8));
-  assert(["rover_electro", "yangyang_xuanling", "suisui"].every((id) => v35.has(id)), `stable 3.5 characters should follow the 3.6 characters: ${picked.slice(0, 9).join(", ")}`);
-  assert(Number(window.WUWA.chars[picked[8]]?.debut) <= 3.4, "older stable characters should follow the 3.5 characters");
+  assert(!Object.values(window.WUWA.chars).some((c) => c.betaVersion), "released v4.0 data should leave no beta characters mounted");
+  expectEqual(picked.slice(0, 2).join(","), "anna,lucielle", "character picker should list the 4.0 characters first");
+  expectEqual(picked[2], "lily", "Lily should follow the 4.0 characters");
+  assert(["hsin", "suoming"].every((id) => picked.slice(3, 5).includes(id)), "stable 3.7 characters should follow Lily");
+  assert(["qingxiao", "jingran"].every((id) => picked.slice(5, 7).includes(id)), "stable 3.6 characters should follow 3.7");
+  const v35 = new Set(picked.slice(7, 10));
+  assert(["rover_electro", "yangyang_xuanling", "suisui"].every((id) => v35.has(id)), `stable 3.5 characters should follow the 3.6 characters: ${picked.slice(0, 11).join(", ")}`);
+  assert(Number(window.WUWA.chars[picked[10]]?.debut) <= 3.4, "older stable characters should follow the 3.5 characters");
 }
 
 function v35CharacterEntryRegressions() {
@@ -1898,14 +1912,37 @@ function buffToggleUsesPartialRefresh() {
   const stageJs = fs.readFileSync(path.join(root, "src/stage-view.js"), "utf8");
   const toggleHandler = appJs.match(/toggle:\s*\(el,\s*idx\)\s*=>\s*\{\s*el\.onchange\s*=\s*\(\)\s*=>\s*\{([^}]*)\};\s*\},/);
   assert(toggleHandler, "buff toggle handler should stay explicit");
-  assert(toggleHandler[1].includes("refreshAfterBuffToggle();"), "buff toggle should use partial refresh");
+  assert(toggleHandler[1].includes("refreshLinkedSections();"), "buff toggle should use partial refresh");
   assert(!toggleHandler[1].includes("render();"), "buff toggle should not full-render the whole board");
   assert(appJs.includes("function replaceOuterHTML") && appJs.includes('replaceOuterHTML("result-main-display", resultMainDisplayHTML(r))') && appJs.includes("const sections = [resultMain, resultFormula, settlementStage, damageDock, buffStage]") && appJs.includes("sections.forEach(bind);"), "partial refresh should preserve inline result controls and replace only local workbench sections");
-  assert(appJs.includes("function withScrollRestore") && /function refreshAfterBuffToggle\(\)\s*\{\s*withScrollRestore/.test(appJs), "partial buff refresh should preserve scroll while replacing sections");
+  assert(appJs.includes("function withScrollRestore") && /function refreshLinkedSections\([^)]*\)\s*\{\s*withScrollRestore/.test(appJs), "partial buff refresh should preserve scroll while replacing sections");
   assert(appJs.includes("restoreScrollPosition(pos);\n  if (typeof window.requestAnimationFrame"), "scroll restoration should happen immediately and again on the next frame");
   assert(stageJs.includes('id="target-controls"') && stageJs.includes('id="result-formula"') && stageJs.includes('id="settlement-stage"') && stageJs.includes('id="buff-stage"'), "partial buff refresh needs stable result, settlement, and buff section ids");
   assert(stageJs.includes("resultMainDisplayHTML, resultMainHTML, resultFormulaBodyHTML, resultFormulaHTML, damageDockHTML") && !stageJs.includes("activeResultMode, resultModeTabsHTML, resultMainHTML") && !stageJs.includes("damageDockHTML,\n      targetControlsHTML") && stageJs.includes("settlementStageHTML, buffStageHTML"), "stage view should export result and settlement partial renderers without exposing nested target controls or the internal mode switch renderer");
-  assert(stageJs.includes('${settlementStageHTML(r)}\n        ${panelStageHTML(r)}') && stageJs.includes('${buffStageHTML()}'), "settlement and character panel should share the left stack while Buff occupies the raised right stack");
+  assert(stageJs.includes('${settlementStageHTML(r)}\n        ${resultFormulaHTML(r)}') && stageJs.includes('${panelStageHTML(r)}') && stageJs.includes('${buffStageHTML()}'), "settlement should precede the formula and keep the panel and Buff views separate");
+}
+
+function numericBlurKeepsNextControlMounted() {
+  resetTeam(["buling"]);
+  __T.state.resultMode = "effect";
+  __T.compute();
+  const cases = [
+    ["effect-stacks", "8", "8"],
+    ["effect-rage-stacks", "4", "4"],
+    ["effect-deepen", "12.5", "12.5"],
+    ["target-level", "82", "82"],
+    ["target-resistance", "25", "25"],
+  ];
+  for (const [act, value, expected] of cases) {
+    const input = { dataset: { act, element: "electro" }, min: "0", max: "100", value };
+    __T.ACTIONS[act](input);
+    input.oninput();
+    board.innerHTML = "<button>Next action</button>";
+    input.onchange();
+    expectEqual(board.innerHTML, "<button>Next action</button>", `${act} blur must not remove the next click target`);
+    expectEqual(input.value, expected, `${act} should show its settled value`);
+  }
+  resetTeam();
 }
 
 function weaponPickerKeepsStringIds() {
@@ -2524,6 +2561,8 @@ function sonataLeadDataCompleteness() {
     [30, ["共鸣回响·鸣式·虚造神型"]],
     [31, ["无铭探索者"]],
     [33, ["炉芯机骸"]],
+    [360239, ["波莱莫斯"]],
+    [360240, ["刻托", "共鸣回响·沙多里斯"]],
   ]);
   for (const [id, names] of expected) {
     const set = findSonata(id);
@@ -3805,7 +3844,7 @@ function effectDamageModel() {
   __T.state.resultMode = "effect";
   __T.state.showTargetExtras = true;
   __T.render();
-  const havocFormulaHtml = String(board.innerHTML).slice(String(board.innerHTML).indexOf('id="result-formula"'), String(board.innerHTML).indexOf('id="settlement-stage"'));
+  const havocFormulaHtml = String(board.innerHTML).slice(String(board.innerHTML).indexOf('id="result-formula"'), String(board.innerHTML).indexOf('class="stage-grid"'));
   assert(havocFormulaHtml.includes('class="metric-strip formula-strip formula-strip--multiply"') && havocFormulaHtml.includes("<span>层数</span>") && havocFormulaHtml.includes("<span>每层 · 减防</span>") && havocFormulaHtml.includes("<b>3</b>") && havocFormulaHtml.includes("<b>2%</b>"), "havoc bane formula should visibly show stacks multiplied by defense shred per stack");
   assert(!havocFormulaHtml.includes('data-key="defShred"'), "havoc bane's stack result should not expose an unused target defense input");
   __T.state.resultMode = "skill";
@@ -3938,9 +3977,9 @@ function effectPanelVisibility() {
   __T.state.effectCalc.electroRageStacks = 3;
   const html = renderEffect();
   const effectControlsIdx = html.indexOf('class="result-inline-controls result-inline-controls--effect');
-  const effectHeroTeamIdx = html.indexOf('class="hero-team"');
-  const effectFormulaHTML = html.slice(html.indexOf('id="result-formula"'), html.indexOf('id="settlement-stage"'));
-  assert(effectControlsIdx > html.indexOf('id="result-mode-tabs"') && effectHeroTeamIdx > effectControlsIdx, "effect controls should sit below the compact result switch inside the left result column");
+  const effectGearIdx = html.indexOf('class="gear-summary"');
+  const effectFormulaHTML = html.slice(html.indexOf('id="result-formula"'), html.indexOf('class="stage-grid"'));
+  assert(effectControlsIdx > html.indexOf('id="result-mode-tabs"') && effectGearIdx > effectControlsIdx, "effect controls should sit below the compact result switch before the gear summary");
   assert(html.includes('data-act="effect-key"') && html.includes('data-act="effect-provider"') && html.includes('data-act="effect-stacks"') && html.includes('data-act="effect-deepen"'), "team with an effect source should show every effect control in the result area");
   assert(!effectFormulaHTML.includes('data-act="effect-key"') && !effectFormulaHTML.includes('data-act="effect-stacks"'), "effect selectors should not be duplicated inside the formula area");
   assert(effectFormulaHTML.includes('class="metric-card formula-card"') && !effectFormulaHTML.includes("effect-mini-card"), "effect formulas should reuse the main formula card component");
@@ -3950,8 +3989,8 @@ function effectPanelVisibility() {
   assert(electroEffectSelect && electroEffectSelect[1].includes(">电磁效应 · 效应/爆发上限 10 层<"), "effect selector should combine the localized effect name with its current cap");
   assert(!electroEffectSelect[1].includes(">electro<"), "Chinese effect selector should not expose effect keys");
   assert(!electroEffectSelect[1].includes('value="none"') && !electroEffectSelect[1].includes("不计算"), "effect selector should not expose an unselected option");
-  const effectMeta = html.match(/<div class="stage-result-meta" id="result-meta">([\s\S]*?)<\/div>/);
-  assert(effectMeta && effectMeta[1] === "", "effect cap should no longer render as a separate line above the selector");
+  const effectDisplay = html.slice(html.indexOf('id="result-main-display"'), effectControlsIdx);
+  assert(!effectDisplay.includes("效应/爆发上限"), "effect cap should not be repeated above the selector");
 
   resetTeam(["cartethyia"]);
   __T.state.effectCalc = { key: "windErosion", stacks: 3, deepen: 0 };
@@ -4228,7 +4267,7 @@ function cyberpunkCharacterRegressions() {
   assert(String(board.innerHTML).includes("<span>易伤</span>"), "Hack-break response formula should show the vulnerability card");
   assert(String(board.innerHTML).includes("<span>抗性系数</span>") && String(board.innerHTML).includes("<span>最终伤害提升</span>"), "Hack-break response formula should split RES and final damage into separate cards");
   assert(!String(board.innerHTML).includes("抗性/最终"), "Hack-break response formula should not merge RES and final damage into one card");
-  const responseFormulaHTML = String(board.innerHTML).slice(String(board.innerHTML).indexOf('id="result-formula"'), String(board.innerHTML).indexOf('id="settlement-stage"'));
+  const responseFormulaHTML = String(board.innerHTML).slice(String(board.innerHTML).indexOf('id="result-formula"'), String(board.innerHTML).indexOf('class="stage-grid"'));
   assert(!responseFormulaHTML.includes("谐度响应伤害按谐度基础值"), "Harmony-response formula should stop after the equation without a repeated explanatory note");
   assert(!String(board.innerHTML).includes('data-key="harmonyBase"'), "More bonuses/debuffs should not expose raw harmony base input");
   assert(String(board.innerHTML).includes('data-act="offset-cost"'), "Offset-system calculator should expose target Cost selection");
@@ -4359,7 +4398,7 @@ function lynaeCharacterRegressions() {
   expectEqual(r.totals.finalDmg, 12, "Offset-system Tune Strain final damage should not double count the legacy buff card value");
   __T.render();
   const strainHtml = String(board.innerHTML);
-  const strainFormulaHTML = strainHtml.slice(strainHtml.indexOf('id="result-formula"'), strainHtml.indexOf('id="settlement-stage"'));
+  const strainFormulaHTML = strainHtml.slice(strainHtml.indexOf('id="result-formula"'), strainHtml.indexOf('class="stage-grid"'));
   assert(!strainFormulaHTML.includes("最终伤害提升 =") && strainFormulaHTML.includes("<span>层数</span>") && strainFormulaHTML.includes("<span>谐度增幅</span>") && strainFormulaHTML.includes("<span>最终提升</span>"), "Tune Strain Interfered should expose its inputs through shared cards without a textual equation");
 
   resetTeam(["luukherssen", "lynae", "rebecca"]);
@@ -4784,7 +4823,9 @@ function v36QingxiaoRegressions() {
   slot.skillLevels.outroSkill = 1;
   expectEqual(__T.compute().panel.baseMult, 800, "Qingxiao fixed Outro damage should ignore skill level changes");
   __T.render();
-  assert(String(board.innerHTML).includes(`<select disabled><option selected>${window.WUWA_LANGUAGES.text("固定")}</option></select>`), "Qingxiao fixed Outro should render a disabled fixed-level control");
+  const levelSelect = String(board.innerHTML).match(/<select\b([^>]*\bid="skill-level"[^>]*)>([\s\S]*?)<\/select>/);
+  assert(levelSelect && /\sdisabled\b/.test(levelSelect[1]) && !levelSelect[1].includes('data-act="skilllevel"'), "Qingxiao fixed Outro should disable skill level changes");
+  expectEqual(levelSelect[2].trim(), `<option selected>${window.WUWA_LANGUAGES.text("固定")}</option>`, "Qingxiao fixed Outro level label");
 
   resetTeam(["jinhsi", "qingxiao"]);
   const support = __T.state.slots[1];
@@ -6644,6 +6685,15 @@ function v37SharedUnisonAndEquipmentRegressions() {
   hsin.weapon = "unspoken_rue";
   suoming.weapon = "unspoken_rue";
   suoming.rank = 5;
+  suoming.toggles[__T.stateChoiceKey("mind_phase")] = "deep_mind";
+  suoming.skill = "lib";
+  __T.state.outputIdx = 1;
+  for (const id of ["w_e1", "w_e2", "w_e3"]) {
+    const status = __T.buffStatus(suoming, 1, buff(suoming, id));
+    assert(status.precondition && !status.applies, "Liberation alone cannot prove a new Unison gain or a sub-100 Concerto Energy cost");
+  }
+  assert(buff(suoming, "w_e2").excerpt.includes("48%") && buff(suoming, "w_e3").excerpt.includes("100") && buff(suoming, "w_e3").excerpt.includes("80%"), "Unspoken Rue should keep its cost threshold and rank-five bonuses in the excerpts");
+  __T.state.outputIdx = 0;
   __T.setBuffToggle(hsin, 0, "w_e2", true);
   __T.setBuffToggle(suoming, 1, "w_e2", true);
   expectEqual(__T.compute().rawTotals.damageBonus, 48, "Binding Mind should keep the strongest provider and never stack");
@@ -6737,6 +6787,274 @@ function v38LilyRegressions() {
   __T.setBuffToggle(support, 2, silvered.id, true);
   assert(suoming.resources.unison_boon === 0 && __T.buffStatus(support, 2, silvered).applies, "Silvered Dream should count team Boons after Seal Master clears Suoming's own Boons");
   assert(Math.abs(__T.buffValue(support, silvered, 2) - 21) < 1e-8, "Three remaining team Boons at 260% Energy Regen grant 21% ATK");
+}
+
+function v40AnnaRegressions() {
+  const c = window.WUWA.chars.anna;
+  assert(c.debut === 4 && c.element === "fusion" && c.weaponType === 5 && c.signatureWeaponId === "nightmares_desire", "Anna should use Nightmare's Desire");
+  assert(c.base.hp === 12237 && c.base.attack === 375 && c.base.defense === 1197 && c.base.breakAmp === 10, "Anna should use the floored level-90 panel and base Tune Break Boost");
+  assert(c.base.tree.critRate === 8 && c.base.tree.attackPct === 12, "Anna attribute nodes");
+  assert(c.portrait === "assets/icons/characters/anna.webp" && fs.existsSync(path.join(root, c.portrait)), "Anna portrait");
+  assert(c.skills.length === 23 && c.skills.every((s) => s.multiplierByLevel.length === 10), "Anna should cover all 23 damage entries at ten levels");
+  assert(c.resources.length === 3 && c.resources.every((r) => r.max === 100 && r.defaultValue === 0), "Anna should start with three empty 100-point resources");
+  for (const lang of SUPPORTED_LANGS) {
+    const pack = window.WUWA_LANGUAGES.localeData(lang, "chars", "anna");
+    assert(pack.buffs[2].excerpt.includes("2%") && pack.buffs[3].excerpt.includes("1%"), lang + " Anna should show each Bloodthirst stack's effect");
+    assert(pack.chain[1].buffs[1].excerpt.includes("1%") && pack.chain[5].buffs[1].excerpt.includes("2%"), lang + " Anna sequence bonuses per stack");
+  }
+  resetTeam(["anna", "jinhsi", "zhezhi"]);
+  const [anna, recipient] = __T.state.slots;
+  const available = (id) => __T.availableSkills(anna).some((s) => s.id === id);
+  const applies = (id) => __T.buffStatus(anna, 0, buff(anna, id)).applies;
+  const value = (id) => __T.buffValue(anna, buff(anna, id), 0);
+  assert(anna.echo.primary === 360239 && anna.echo.lead === "360239:polemos", "Anna default Sonata and main Echo");
+  assert(__T.compute().expected > 0 && !applies("b_abloom_break"), "Moonlit Kiss in Rosed Silverthorn must wait for the form change");
+  anna.resources.gluttony = 99;
+  assert(available("skill") && !available("forte_pyre") && !available("waltz_na1"), "Rosette Voracity before full Gluttony");
+  anna.resources.gluttony = 100;
+  assert(!available("skill") && available("forte_pyre"), "Pyre of Desire at full Gluttony");
+  anna.toggles[__T.stateChoiceKey("form")] = "eclipse_phantom";
+  assert(applies("b_abloom_break") && !available("forte_pyre") && available("waltz_na1"), "Moonlit Kiss during Eclipse Phantom activates Abloom");
+  anna.resources.blood_frenzy = 99;
+  assert(available("thorncage") && !available("forte_eclipse"), "Thorncage before full Blood Frenzy");
+  anna.resources.blood_frenzy = 100;
+  assert(!available("thorncage") && available("forte_eclipse") && !available("forte_evernight"), "Eclipse at full Blood Frenzy");
+  anna.toggles[__T.stateChoiceKey("voracity_eclipse")] = "eclipse_cooldown";
+  assert(!available("thorncage") && !available("forte_eclipse") && available("forte_evernight"), "Evernight replaces Eclipse only during cooldown");
+  delete anna.toggles[__T.stateChoiceKey("voracity_eclipse")];
+  anna.skill = "forte_eclipse";
+  assert(skill(c, anna.skill).multiplier === 1272.4 && skill(c, anna.skill).damageType === "basic" && skill(c, anna.skill).triggerEvents.includes("castResonanceSkill"), "Eclipse is cast as a Resonance Skill but deals Basic Attack DMG");
+  assert(applies("w_blooming_desires_basic") && !applies("w_blooming_desires_team"), "Casting Eclipse triggers only the on-cast weapon bonus");
+  __T.setBuffToggle(anna, 0, "w_blooming_desires_team", true);
+  assert(applies("w_blooming_desires_fusion") && value("w_blooming_desires_team") === 24, "Both Shifting bonuses share one confirmation");
+  anna.rank = 5;
+  expectEqual(value("w_blooming_desires_fusion"), 48, "Nightmare's Desire rank five");
+  assert(!applies("b_eclipse"), "No Eclipse bonus with empty Bloodthirst");
+  anna.resources.bloodthirst = 37;
+  assert(applies("b_eclipse") && value("b_eclipse") === 74 && !applies("k3_voracity"), "Each Bloodthirst stack grants 2% before Sequence 6");
+  anna.seq = 6;
+  assert(applies("k3_voracity") && value("k3_voracity") === 80 && value("k6_eclipse") === 74 && !applies("k6_pyre"), "Sequence 6 shares Bloodthirst while its timed Crit. DMG buff needs confirmation");
+  __T.state.offsetCalc = { key: "response", providerIdx: 0, skillId: "tune_concord" };
+  assert(!__T.compute().offset.valid, "Tune Concord Response requires Interfered");
+  anna.toggles[__T.stateChoiceKey("tune_concord_target")] = "tune_concord_interfered";
+  const response = __T.compute().offset;
+  assert(response.valid && response.baseMult === 198.81 && response.defFactor === 1 && response.expected === response.normal, "Anna's Tune Concord Response ignores DEF and cannot crit");
+  __T.state.outputIdx = 1;
+  recipient.skill = "na1";
+  assert(!applies("son_360239_thorns_atk") && !applies("son_360239:polemos_se_polemos_atk"), "Thorns of Ambition and Polemos need separate Outro confirmations");
+  assert(!applies("b_bloodbathed") && !applies("b_outro_concord"), "Anna must confirm Bloodbathed and Lingering Scent");
+  __T.setBuffToggle(anna, 0, "b_bloodbathed", true);
+  assert(applies("k6_bloodbathed") && value("b_bloodbathed") === 37 && !applies("b_bloodbathed_concord"), "Bloodbathed alone cannot confirm a subsequent Shifting application");
+  __T.setBuffToggle(anna, 0, "b_bloodbathed_concord", true);
+  recipient.echo.fields.discordEff = 49;
+  assert(value("b_bloodbathed_concord") === 32 && value("k2_bloodbathed_concord") === 48, "Use full 10% steps of the recipient's excess Off-Tune Buildup Rate");
+  recipient.echo.fields.discordEff = 70;
+  assert(value("b_bloodbathed_concord") === 40 && value("k2_bloodbathed_concord") === 60, "Cap the two Tune Break Boost bonuses independently");
+  anna.toggles[__T.stateChoiceKey("resonance_mode")] = "tune_rupture";
+  anna.resources.bloodthirst = 100;
+  assert(value("b_bloodbathed") === 40 && value("k2_bloodbathed_rupture") === 40, "Stage 4 spends at most 40 Bloodthirst stacks");
+  assert(!__T.slotBuffs(anna).some((b) => b.id === "b_outro_concord" || b.id === "son_360239_thorns_atk"), "Tune Rupture cannot grant Tune Concord Outro or Thorns of Ambition");
+  __T.setBuffToggle(anna, 0, "b_outro_rupture", true);
+  __T.setBuffToggle(anna, 0, "b_outro_rupture_shifted", true);
+  assert(!applies("b_outro_rupture") && applies("b_outro_rupture_shifted"), "After Shifting, the 40% Outro replaces the 15% version");
+  __T.state.outputIdx = 2;
+  assert(!applies("b_bloodbathed") && !applies("b_outro_rupture_shifted"), "Anna's Outro cannot transfer to another recipient");
+  __T.setBuffToggle(anna, 0, "b_outro_rupture", true);
+  __T.state.outputIdx = 1;
+  assert(applies("b_outro_rupture_shifted"), "Changing one recipient's Outro must preserve the other recipient's confirmation");
+}
+
+function v40LucielleRegressions() {
+  const c = window.WUWA.chars.lucielle;
+  assert(c.debut === 4 && c.element === "spectro" && c.weaponType === 3 && c.signatureWeaponId === "meow", "Lucielle should use Meow in v4.0");
+  assert(c.base.hp === 16712 && c.base.attack === 287 && c.base.defense === 1099 && c.base.breakAmp === 10, "Lucielle should retain base Tune Break Boost and floored Lv. 90 stats");
+  assert(c.base.tree.healingBonus === 12 && c.base.tree.hpPct === 12, "Lucielle skill tree");
+  assert(c.portrait === "assets/icons/characters/lucielle.webp" && fs.existsSync(path.join(root, c.portrait)), "Lucielle should have a local portrait");
+  assert(c.skills.length === 19 && c.resources[0].max === 100 && c.resources[1].max === 4, "Lucielle should include all attacks and both resource caps");
+  for (const lang of SUPPORTED_LANGS) {
+    const pack = window.WUWA_LANGUAGES.localeData(lang, "chars", "lucielle");
+    assert(pack.skills.length === c.skills.length && pack.chain.length === 6 && pack.buffs[2].excerpt.includes("50%"), lang + " Lucielle entries and Reel-In Ready rate");
+    assert(pack.buffs[3].excerpt.includes("0.8%") && pack.buffs[3].excerpt.includes("0.1%") && pack.buffs[3].excerpt.includes("20%"), lang + " Synchrony conversion and cap");
+  }
+
+  resetTeam(["lucielle", "jinhsi", "verina"]);
+  const slot = __T.state.slots[0];
+  const has = (id) => __T.availableSkills(slot).some((action) => action.id === id);
+  const active = (id) => __T.buffStatus(slot, 0, buff(slot, id)).applies;
+  const value = (id) => __T.buffValue(slot, buff(slot, id), 0);
+  const choose = (key, option) => { slot.toggles[__T.stateChoiceKey(key)] = option; };
+  assert(slot.echo.primary === 360240 && slot.echo.lead === "360240:reminiscence_satoris", "Lucielle should start with her Energy Regen Echo");
+  assert(__T.compute().expected > 0 && skill(c, "lib").multiplier === 43.51 && skill(c, "lib").stat === "hp", "Lucielle's Liberation scales with HP");
+  assert(["na3", "skill", "intro"].every((id) => skill(c, id).triggerEvents.includes("heal")) && !skill(c, "na2").triggerEvents?.includes("heal"), "Rod Technique heals on Stage 3, Skill and Intro");
+  slot.resources.tacetite_forge_energy = 99;
+  assert(has("skill") && !has("wave_na1"), "Rod Technique below full charge");
+  slot.resources.tacetite_forge_energy = 100;
+  assert(!has("skill") && has("wave_na1") && !has("wave_na2"), "Simulated Storm Season should replace only the Skill before mounting");
+  slot.resources.tacetite_forge_energy = 30;
+  choose("storm", "simulated_storm_season");
+  assert(!has("skill") && has("wave_na1"), "Simulated Storm Season stays active while draining");
+  choose("form", "wave_chaser");
+  assert(has("wave_na2") && has("forte_shock") && !has("na1") && !has("skill"), "Wave Chaser replaces Rod Technique");
+  slot.skill = "wave_na1";
+  __T.setCharacterResourceValue(slot, "tacetite_forge_energy", 0);
+  assert(has("skill") && has("na1") && !has("wave_na1") && !has("wave_na2") && !has("forte_shock"), "Depletion dismounts Lucielle even if Wave Chaser was selected");
+  expectEqual(__T.compute().selectedSk.id, "skill", "Depletion must not leave a mounted skill selected");
+  __T.setCharacterResourceValue(slot, "tacetite_forge_energy", 30);
+  assert(has("skill") && !has("wave_na1"), "Refilling partly cannot restore a previous storm");
+  __T.setCharacterResourceValue(slot, "tacetite_forge_energy", 100);
+  __T.setCharacterResourceValue(slot, "tacetite_forge_energy", 30);
+  assert(!has("skill") && has("wave_na1"), "Reaching full energy starts a new storm that persists during drain");
+  assert(!has("forte_aid"), "Moby Jr.'s Aid requires an ally trigger");
+  choose("moby_jrs_aid", "moby_jrs_aid_active");
+  assert(has("forte_aid") && skill(c, "forte_aid").damageType === "outroSkill" && skill(c, "forte_aid").triggeredDamage, "Moby Jr.'s Aid deals Outro DMG without casting another Outro");
+
+  slot.skill = "lib";
+  slot.resources.heartforge = 3;
+  assert(!active("b_reel_in_ready"), "Three Heartforge should not trigger Reel-In Ready");
+  slot.resources.heartforge = 4;
+  assert(active("b_reel_in_ready") && !active("b_synchrony") && !active("b_pursuit"), "At Sequence 0, Reel-In Ready still needs separate Shifting effects");
+  __T.render();
+  assert(!board.innerHTML.includes('data-stack-key="stk_b_reel_in_ready"'), "A confirmed Reel-In Ready window must not have a second editable stack count");
+  slot.seq = 1;
+  assert(active("k1_synchrony") && active("k1_pursuit"), "Sequence 1 grants both effects on Liberation");
+  slot.echo.fields.energyRegen = 0.96;
+  expectEqual(value("k1_synchrony"), 11, "188% Energy Regen gives 110 steps of 0.1%");
+  slot.echo.fields.energyRegen = 1.76;
+  assert(Math.abs(value("k1_synchrony") - 11.1) < 1e-8, "188.8% Energy Regen reaches the next full Synchrony step");
+  assert(!active("w_final_blaze") && !active("son_360240_vow_dmg"), "HP costs and healing cannot be assumed from equipment alone");
+  __T.setBuffToggle(slot, 0, "son_360240_vow_dmg", true);
+  assert(Math.abs(value("son_360240_vow_dmg") - 18.88) < 1e-8, "Vow for Tomorrow includes the equipped main Echo");
+  slot.seq = 2;
+  assert(active("k2_ambush_buildup") && active("k2_ambush_crit_damage"), "Sequence 2 grants Ambush on Lucielle's Liberation with Reel-In Ready");
+  slot.resources.heartforge = 0;
+  choose("a_watch_at_storms_end", "heartforge_ready");
+  assert(!active("b_reel_in_ready"), "The out-of-combat refill requires Sequence 3");
+  slot.seq = 3;
+  assert(active("b_reel_in_ready"), "Sequence 3 restores Heartforge before spending it");
+  choose("a_watch_at_storms_end", "");
+  assert(!active("b_reel_in_ready"), "Other casts at Sequence 3 still need full Heartforge");
+  assert(!has("c1_quick_draw"), "Quick-Draw Duel needs a qualifying final hit");
+  choose("quick_draw_duel", "quick_draw_ready");
+  slot.skill = "c1_quick_draw";
+  assert(has(slot.skill) && __T.compute().harmonyResponse.multiplier === 1450, "Quick-Draw Duel does not require an Interfered target");
+  slot.seq = 4;
+  expectEqual(__T.compute().harmonyResponse.multiplier, 1885, "Sequence 4 raises only Quick-Draw Duel by 30%");
+  choose("target", "tune_rupture_interfered");
+  slot.skill = "rupture_chambered_round";
+  expectEqual(__T.compute().harmonyResponse.multiplier, 298.22, "Chambered Round stays at the original Tune Rupture multiplier");
+  choose("target", "tune_concord_interfered");
+  slot.skill = "concord_chambered_round";
+  expectEqual(__T.compute().harmonyResponse.multiplier, 29.83, "Tune Concord uses its own multiplier");
+  slot.seq = 6;
+  slot.skill = "lib";
+  slot.echo.fields.energyRegen = 90;
+  expectEqual(value("son_360240_vow_dmg"), 25, "Vow for Tomorrow caps at 25%");
+  assert(value("b_lib_crit_rate") === 80 && value("b_lib_spectro") === 120 && value("k6_lib_crit_damage") === 500, "Lucielle Liberation conversions should cap independently");
+  assert(!active("k5_wave_crit_rate") && active("k6_lib_multiplier"), "Wave Chaser crit and Liberation multiplier have separate skill gates");
+  __T.state.outputIdx = 1;
+  assert(!active("b_reel_in_ready") && !active("b_outro_amp"), "A support slot cannot assume previous casts");
+  __T.setBuffToggle(slot, 0, "b_reel_in_ready", true);
+  __T.setBuffToggle(slot, 0, "k2_ambush_buildup", true);
+  assert(active("k1_pursuit") && value("k1_pursuit") === 20 && active("k2_ambush_crit_damage") && value("k2_ambush_crit_damage") === 40, "Support conversions use Lucielle's own Energy Regen");
+  __T.state.outputIdx = 2;
+  assert(active("k1_synchrony") && !active("k2_ambush_crit_damage"), "Ambush confirmation belongs to one recipient, unlike Sequence 1 Synchrony");
+}
+
+function oldFangRegressions() {
+  resetTeam(["calcharo"]);
+  const slot = __T.state.slots[0];
+  expectEqual(slot.weapon, "lustrous_razor", "Old Fang remains optional for Calcharo");
+  slot.weapon = "old_fang";
+  slot.skill = "lib";
+  const crit = "w_bone_grip_crit_damage", zone = "w_bone_grip_lawless_zone";
+  const active = (id) => __T.buffStatus(slot, 0, buff(slot, id)).applies;
+  assert(active("w_bone_grip_bonus") && !active(crit) && !active(zone), "The first Liberation hit cannot grant its own post-hit bonus");
+  __T.setBuffToggle(slot, 0, crit, true);
+  slot.toggles["stk_" + crit] = 1;
+  expectEqual(__T.buffValue(slot, buff(slot, crit)), 12, "Old Fang rank one, one stack");
+  slot.rank = 5;
+  slot.toggles["stk_" + crit] = 3;
+  expectEqual(__T.buffValue(slot, buff(slot, crit)), 72, "Old Fang rank five, three stacks");
+  slot.skill = "na1";
+  __T.setBuffToggle(slot, 0, zone, true);
+  assert(!active(crit) && !active("w_bone_grip_bonus") && active(zone), "Lawless Zone Crit. Rate is independent of Liberation DMG");
+  resetTeam(["jiyan"]);
+  const other = __T.state.slots[0];
+  other.weapon = "old_fang";
+  for (const id of [crit, zone]) {
+    __T.setBuffToggle(other, 0, id, true);
+    assert(__T.buffStatus(other, 0, buff(other, id)).gated.includes("卡卡罗"), "Only Calcharo can use the conditional Old Fang effects");
+  }
+}
+
+function modeTransitionRegressions() {
+  const change = (key, value) => {
+    const button = { tagName: "BUTTON", dataset: { key, value } };
+    __T.ACTIONS["state-choice"](button, 0);
+    button.onclick();
+  };
+  for (const c of Object.values(window.WUWA.chars)) {
+    const buffs = allBuffs(c);
+    for (const def of c.combatStates || []) {
+      const reset = def.resetOnChange;
+      if (!reset) continue;
+      for (const id of reset.buffs) assert(buffs.some((b) => b.id === id), `${c.id}: missing reset buff ${id}`);
+      for (const id of reset.resources || []) assert(c.resources.some((r) => r.id === id), `${c.id}: missing reset resource ${id}`);
+      for (const id of reset.states || []) assert(stateDefFor(c, id), `${c.id}: missing reset state ${id}`);
+    }
+  }
+
+  resetTeam(["anna", "jinhsi"]);
+  const anna = __T.state.slots[0];
+  anna.seq = 2;
+  anna.resources.bloodthirst = 40;
+  __T.state.outputIdx = 1;
+  __T.setBuffToggle(anna, 0, "b_bloodbathed", true);
+  __T.setBuffToggle(anna, 0, "b_outro_concord", true);
+  const active = (id) => __T.buffStatus(anna, 0, buff(anna, id)).applies;
+  change("resonance_mode", "tune_concord");
+  assert(active("b_bloodbathed") && active("b_outro_concord"), "Reselecting a mode preserves confirmations");
+  change("resonance_mode", "tune_rupture");
+  assert(!active("k2_bloodbathed_rupture"), "A Tune Concord confirmation cannot grant the Tune Rupture Sequence 2 bonus");
+  change("resonance_mode", "tune_concord");
+  assert(!active("b_outro_concord") && anna.resources.bloodthirst === 40, "Switching back cannot revive Lingering Scent or consume Bloodthirst");
+
+  resetTeam(["hsin", "suoming"]);
+  const [hsin, suoming] = __T.state.slots;
+  __T.setCharacterResourceValue(hsin, "unison_boon", 2);
+  change("resonance_mode", "electro_flare");
+  assert(hsin.resources.unison_boon === 0 && suoming.resources.unison_boon === 2, "Only Hsin loses her own Unison stacks");
+  Object.assign(hsin.resources, { heart_of_thunder: 100, thunderglow: 10, electro_flare_charges: 5, edict: 12 });
+  hsin.toggles[__T.stateChoiceKey("fleeting_thunder")] = "fleeting_thunder_active";
+  change("resonance_mode", "unison");
+  assert(!hsin.resources.heart_of_thunder && !hsin.resources.thunderglow && !hsin.resources.electro_flare_charges && !hsin.toggles[__T.stateChoiceKey("fleeting_thunder")], "Switching Hsin's mode clears her Electro Flare setup");
+  expectEqual(hsin.resources.edict, 12, "Hsin's unrelated resources must persist");
+
+  resetTeam(["lucilla"]);
+  const lucilla = __T.state.slots[0];
+  change("mode_1", "mode_1_option_2");
+  expectEqual(lucilla.resources.filmRoll, 0, "Changing mode removes Film Roll instead of restoring its full default");
+  lucilla.toggles.stk_stack_group_1 = 1;
+  change("mode_1", "mode_1_option_1");
+  assert(!lucilla.toggles.stk_stack_group_1, "Changing mode clears the shared Zoom stack count");
+
+  for (const [id, mode, base, extra, total, teamBase] of [
+    ["denia", "mode_1_option_2", "b_outro_tune_all", "b_outro_tune_extra", 40, 0],
+    ["aemeath", "mode_1_option_1", "b_outro_tune_base", "b_outro_tune_shift", 20, 10],
+    ["aemeath", "mode_1_option_2", "b_outro_fusion_base", "b_outro_fusion_burst", 20, 10],
+  ]) {
+    resetTeam([id, "jinhsi", "verina"]);
+    const source = __T.state.slots[0];
+    change("mode_1", mode);
+    __T.state.outputIdx = 1;
+    const gain = () => (__T.compute().sources.amplify || []).filter((part) => part.charId === id).reduce((sum, part) => sum + part.value, 0);
+    assert(__T.buffStatus(source, 0, buff(source, extra)).gated, id + " extra amplification requires the Outro window");
+    __T.setBuffToggle(source, 0, base, true);
+    __T.setBuffToggle(source, 0, extra, true);
+    expectEqual(gain(), total, id + " upgraded Outro");
+    __T.state.outputIdx = 2;
+    expectEqual(gain(), teamBase, id + " personal upgrade cannot transfer");
+  }
 }
 
 function hsinOffFieldElectroFlareRegressions() {
@@ -6865,7 +7183,7 @@ function projectReviewOffsetRegressions() {
   assert(mornye.toggles.stk_target_2_option_2 == null, "Fallback stack edits must leave the emptied slot untouched");
 
   const responses = Object.values(window.WUWA.chars).flatMap((c) => c.skills
-    .filter((s) => ["hackDmg", "tuneRupture"].includes(s.damageType))
+    .filter((s) => ["hackDmg", "tuneRupture", "tuneConcord"].includes(s.damageType))
     .map((s) => [c.id, s.id]));
   responses.forEach(([id, skillId]) => {
     resetTeam([id]);
@@ -6876,6 +7194,12 @@ function projectReviewOffsetRegressions() {
     });
     slot.skill = skillId;
     __T.state.offsetCalc = { key: "response", providerIdx: 0, skillId };
+    if (action.seq) {
+      slot.seq = action.seq - 1;
+      const locked = __T.compute();
+      assert(locked.sk?.id !== skillId && !locked.offset.entries.some((entry) => entry.skillId === skillId), `${id}.${skillId} must stay locked below Sequence ${action.seq}`);
+      slot.seq = action.seq;
+    }
     [[0, 0, 0], [50, 0, 0], [0, 30, 0], [0, 0, 20], [37, 19, 12]].forEach(([vulnerability, dmgReduction, finalDmg]) => {
       Object.assign(__T.state.enemy, { vulnerability, dmgReduction, finalDmg });
       const r = __T.compute();
@@ -7080,6 +7404,7 @@ const checks = [
   ["Rover Electro entry regressions", roverElectroEntryRegressions],
   ["render preserves scroll", renderPreservesScroll],
   ["buff toggle uses partial refresh", buffToggleUsesPartialRefresh],
+  ["numeric blur keeps next control mounted", numericBlurKeepsNextControlMounted],
   ["confirmable Buff defaults and structured preconditions", confirmableBuffDefaultsAndStructuredPreconditions],
   ["weapon picker keeps string ids", weaponPickerKeepsStringIds],
   ["beta data files use versioned paths", betaDataFilesUseVersionedPaths],
@@ -7134,6 +7459,10 @@ const checks = [
   ["3.7 Hsin", hsinCharacterEntryRegressions],
   ["3.7 shared Unison and equipment", v37SharedUnisonAndEquipmentRegressions],
   ["3.8 Lily and Lullaby", v38LilyRegressions],
+  ["4.0 Anna and Nightmare's Desire", v40AnnaRegressions],
+  ["4.0 Lucielle and Meow", v40LucielleRegressions],
+  ["mode changes and recipient-specific Outro upgrades", modeTransitionRegressions],
+  ["Old Fang and Calcharo", oldFangRegressions],
   ["3.7 Hsin off-field Electro Flare", hsinOffFieldElectroFlareRegressions],
   ["3.7 Suoming Unison state transitions", suomingUnisonStateTransitionRegressions],
 ];

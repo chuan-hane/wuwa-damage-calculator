@@ -37,6 +37,7 @@ window.WUWA_BUFF_VIEW = (() => {
       const info = scaleByInfo(slot, buff);
       if (!info || info.cap == null) return "";
       const unit = buff.zone === "attackFlat" ? "" : "%";
+      if (buff.zone === "breakAmp") return ` / ${L.pointText(tnum(info.cap))}`;
       if (L.isKorean()) return ` (상한 ${tnum(info.cap)}${unit})`;
       return L.isEnglish() ? ` (cap ${tnum(info.cap)}${unit})` : `（上限${tnum(info.cap)}${unit}）`;
     }
@@ -60,6 +61,7 @@ window.WUWA_BUFF_VIEW = (() => {
       const cap = scaleCapText(slot, buff);
       if (buff.zone === "effectCapBonus") return `+${v} ${L.stackUnit()}`;
       if (buff.zone === "resShred" || buff.zone === "resIgnore" || buff.zone === "defShred" || buff.zone === "defIgnore") return `-${v}%${cap}`;
+      if (buff.zone === "breakAmp") return `+${L.pointText(v)}${cap}`;
       if (buff.zone === "attackFlat") return `+${v}${cap}`;
       if (buff.multAdd || !FORMULA_MULTIPLY_ZONES.has(buff.zone)) return `+${v}%${cap}`;
       return `×(1+${v}%)${cap}`;
@@ -78,11 +80,14 @@ window.WUWA_BUFF_VIEW = (() => {
         }).join("");
         control = `<select ${attrs} aria-label="${esc(L.text("当前"))}">${options}</select>`;
       }
-      const perStackValue = fullStackValue(slot, buff) / buff.maxStacks;
-      return `<div class="b-stack">${esc(buffStackRangeText(buff))} ${tnum(perStackValue)}${buff.zone === "attackFlat" ? "" : "%"} · ${L.text("最高")} ${L.stackText(stackCap)} · ${L.text("当前")} ${control} ${L.stackUnit(cur)}</div>`;
+      const perStack = tnum(fullStackValue(slot, buff) / buff.maxStacks);
+      const amount = buff.zone === "breakAmp" ? L.pointText(perStack) : perStack + (buff.zone === "attackFlat" ? "" : "%");
+      return `<div class="b-stack">${esc(buffStackRangeText(buff))} ${esc(amount)} · ${L.text("最高")} ${L.stackText(stackCap)} · ${L.text("当前")} ${control} ${L.stackUnit(cur)}</div>`;
     }
 
     function buffRow({ slot, idx, buff, st }, showStackControl, canConfirm) {
+      const gear = buff.provider === "武器" || buff.provider === "声骸";
+      const icon = gear ? buff.sourceIcon : ch(slot.char).portrait;
       const checked = st.toggleOn ? "checked" : "";
       const statusClass = st.gated ? "blocked" : st.precondition ? (st.toggleOn ? "manual on" : "manual") : "auto";
       const statusText = st.gated ? "" : st.precondition ? (st.toggleOn ? L.text("已确认") : L.text("需确认触发条件")) : "";
@@ -90,7 +95,8 @@ window.WUWA_BUFF_VIEW = (() => {
       const val = dynamicValue
         ? `<b class="b-val" id="bval_${idx}_${esc(buff.id)}">${esc(buffFormulaText(slot, buff, idx))}</b>`
         : `<b class="b-val">${esc(buffFormulaText(slot, buff, idx))}</b>`;
-      const stackRow = buff.maxStacks && !buff.stackResource && !buff.stackState && showStackControl
+      const singleActivation = buff.defaultStacks === 1 && buffStackCap(slot, buff) === 1 && buff.defaultActive === false;
+      const stackRow = buff.maxStacks && !singleActivation && !buff.stackResource && !buff.stackState && showStackControl
         ? buffStackControl(slot, idx, buff, st.gated)
         : "";
       const control = canConfirm
@@ -100,7 +106,7 @@ window.WUWA_BUFF_VIEW = (() => {
       const detailText = state.showDesc ? buffOriginalText(buff) : buffExcerpt(buff);
       const sub = (detailText ? esc(detailText) : "") + (st.gated ? ` <span class="b-gate">✗ ${esc(L.text(st.gated))}</span>` : "");
       return `<${tag} class="buff ${statusClass} ${st.applies ? "" : "off"}">
-    <span class="b-bar" aria-hidden="true"></span>
+    ${icon ? `<img class="buff-face${gear ? " buff-gear" : ""}" src="${esc(icon)}" title="${esc(gear ? buff.source : ch(slot.char).name)}" alt="">` : ""}
     ${control}
     <span class="b-main">
       <span class="b-head">
@@ -134,7 +140,7 @@ window.WUWA_BUFF_VIEW = (() => {
           if (st.gated) { summary.blocked += 1; return; }
           if (buff.maxStacks || buff.scaleBy || buff.multAddByStat || buff.multScaleAddByResource) summary.variable += 1;
           if (st.precondition && !st.toggleOn) pending.add(`${idx}:${buffToggleKey(buff)}`);
-          else if (st.applies) summary.applied += 1;
+          else if (st.applies && !st.precondition) summary.applied += 1;
         });
       });
       return `<div class="auto-resolve">
@@ -183,7 +189,7 @@ window.WUWA_BUFF_VIEW = (() => {
           }).join("");
         }).join("");
         return `<div class="buff-zone buff-zone--${meta.cls}">
-      <div class="buff-zone-h"><span class="buff-zone-dot" aria-hidden="true"></span><span class="buff-zone-name">${esc(meta.label)}</span></div>
+      <div class="buff-zone-h"><span class="buff-zone-name">${esc(meta.label)}</span></div>
       <div class="buff-zone-body">${body}</div>
     </div>`;
       }).join("");

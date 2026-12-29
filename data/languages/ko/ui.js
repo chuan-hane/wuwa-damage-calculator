@@ -34,7 +34,16 @@ window.WUWA_LANGUAGES.extend("ko", {
     "topbar": {
       "githubAria": "GitHub 저장소 열기",
       "githubLabel": "GitHub",
-      "languageAria": "언어"
+      "languageAria": "언어",
+      "editTeam": "파티 설정",
+      "closeTeam": "설정 접기",
+      "confirmReset": "초기 파티와 수치로 복원할까요?",
+      "showHits": "단계별 피해"
+    },
+    "damageLabels": {
+      "expected": "기대 피해",
+      "crit": "크리티컬 피해",
+      "normal": "비크리티컬 피해"
     },
     "damageModes": {
       "crit": "크리티컬",

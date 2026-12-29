@@ -544,6 +544,12 @@ WUWA.register({
     {
       "id": "resonance_mode",
       "kind": "mode",
+      "resetOnChange": {
+        "buffs": ["b_unison_intro_attack", "b_electro_bonus", "b_rover_electro_bonus", "b_outro_unison_amplify", "b_outro_electro_amplify"],
+        "resources": ["source_intent", "heart_of_thunder", "thunderglow", "electro_flare_charges", "unison_boon"],
+        "states": ["fleeting_thunder"],
+        "manualResources": ["unison_response"]
+      },
       "required": true,
       "defaultValue": "unison",
       "options": [

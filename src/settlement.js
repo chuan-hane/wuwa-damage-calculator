@@ -24,13 +24,13 @@ window.WUWA_SETTLEMENT = (() => {
     const EFFECT_DEFENSE_ZONES = new Set(["resShred", "defShred", "defIgnore"]);
     const EFFECT_SKILL_ZONES = new Set(["amplify", "vulnerability", "finalDmg", "skillMultBonus", ...EFFECT_DEFENSE_ZONES]);
     const statConversionPath = new Set();
-    const HARMONY_RESPONSE_DAMAGE_TYPES = new Set(["tuneBreak", "tuneBreakDmg", "offTune", "offTuneDmg", "hackDmg", "tuneRupture", "tuneRuptureDmg"]);
+    const HARMONY_RESPONSE_DAMAGE_TYPES = new Set(["tuneBreak", "tuneBreakDmg", "offTune", "offTuneDmg", "hackDmg", "tuneRupture", "tuneRuptureDmg", "tuneConcord", "tuneConcordDmg"]);
     const HARMONY_RESPONSE_IGNORED_ZONES = new Set(["attackPercent", "attackFlat", "hpPercent", "defensePercent", "critRate", "critDamage", "damageBonus", "typeBonus"]);
     const HARMONY_RESPONSE_EXPLICIT_ZONES = new Set(["skillMultBonus", "amplify", "vulnerability", "finalDmg"]);
     const HARMONY_RESPONSE_DEFENSE_ZONES = new Set(["resShred", "defShred", "defIgnore"]);
     const STATE_SKILL_FILTER_KINDS = new Set(["mode", "form", "phase"]);
     const OFFSET_STATE_KINDS = new Set(["target"]);
-    const OFFSET_STATE_RE = /偏移|震谐.*干涉|干涉.*震谐|集谐.*干涉|干涉.*集谐|骇破.*干涉|干涉.*骇破|谐度.*干涉|干涉.*谐度|Off-?Tune|Interference|Interfered|Shifting|Hack|Tune Strain|Tune Rupture|Offset/i;
+    const OFFSET_STATE_RE = /偏移|恒谐.*干涉|干涉.*恒谐|震谐.*干涉|干涉.*震谐|集谐.*干涉|干涉.*集谐|骇破.*干涉|干涉.*骇破|谐度.*干涉|干涉.*谐度|Off-?Tune|Interference|Interfered|Shifting|Hack|Tune Strain|Tune Rupture|Tune Concord|Offset/i;
     const TUNE_BREAK_LEVEL_RATE = 1600;
     const EFFECT_EVENT_BY_KEY = {
       fusion: "applyFusionBurst",
@@ -317,7 +317,14 @@ window.WUWA_SETTLEMENT = (() => {
         const own = characterResourceDef(receiver, id);
         if (!own) return;
         receiver.resources = receiver.resources || {};
-        receiver.resources[id] = Math.min(bounded, characterResourceCap(receiver, own));
+        const cap = characterResourceCap(receiver, own);
+        receiver.resources[id] = Math.min(bounded, cap);
+        if (own.activateStateAtCap && receiver.resources[id] === cap) activateSingleStateRequirement(receiver, own.activateStateAtCap);
+        for (const def of combatStateDefs(receiver)) {
+          const option = combatStateOptionForValue(def, combatStateStoredValue(receiver, def));
+          if (option?.requiresResourceAtLeast?.id !== id || stateOptionReady(receiver, option)) continue;
+          setCombatStateChoice(receiver, def.id, combatStateDefaultValue(def));
+        }
       });
     }
 
@@ -636,9 +643,35 @@ window.WUWA_SETTLEMENT = (() => {
       return "";
     }
 
+    function stateOptionReady(slot, option) {
+      return !option?.requiresResourceAtLeast || resourceRequirementReady(slot, option.requiresResourceAtLeast);
+    }
+
     function configuredCombatStateValue(slot, def) {
       const stored = combatStateStoredValue(slot, def);
-      return normalizeCombatStateStoredValue(stored, def) || combatStateDefaultValue(def);
+      const value = normalizeCombatStateStoredValue(stored, def);
+      return value && stateOptionReady(slot, combatStateOptionForValue(def, value)) ? value : combatStateDefaultValue(def);
+    }
+
+    function setCombatStateChoice(slot, id, value) {
+      const def = combatStateDefFor(slot, id);
+      if (!def || !stateOptionReady(slot, combatStateOptionForValue(def, value))) return;
+      const reset = def.resetOnChange;
+      if (reset && configuredCombatStateValue(slot, def) !== value) resetStateEffects(slot, reset);
+      slot.toggles[stateChoiceKey(def.id)] = value;
+    }
+
+    function resetStateEffects(slot, reset) {
+      const c = ch(slot.char);
+      const buffs = [...asList(c.buffs), ...asList(c.chain).flatMap((node) => asList(node.buffs))];
+      for (const buff of buffs) {
+        if (!reset.buffs.includes(buff.id)) continue;
+        delete slot.toggles[buffToggleKey(buff)];
+        delete slot.toggles[buffStackStorageKey(buff)];
+      }
+      for (const id of asList(reset.resources)) slot.resources[id] = 0;
+      for (const id of asList(reset.manualResources)) delete slot.toggles[resourceKey(id)];
+      for (const id of asList(reset.states)) delete slot.toggles[stateChoiceKey(id)];
     }
 
     function combatStateStoredValue(slot, def) {
@@ -711,6 +744,10 @@ window.WUWA_SETTLEMENT = (() => {
     }
 
     function buffCompatibleWithSelectedCombatStateFilters(slot, buff) {
+      // A previous hit must be possible in this mode. The player still confirms its timing.
+      if (buff.requiresSourceEvents && !asList(ch(slot.char)?.skillEvents).some((rule) =>
+        buff.requiresSourceEvents.includes(rule.event) && manualStateRequirementReady(slot, rule.requiresState)
+      )) return false;
       if (!stateRequirementCompatibleWithSelectedFilters(slot, buff.requiresState, "any")) return false;
       return stateRequirementCompatibleWithSelectedFilters(slot, buff.requiresAllStates, "all");
     }
@@ -765,7 +802,7 @@ window.WUWA_SETTLEMENT = (() => {
       }
       const options = asList(def.options);
       const value = stateName === def.id ? (options[0] && options[0].value) || def.id : stateName;
-      slot.toggles[stateChoiceKey(def.id)] = value;
+      setCombatStateChoice(slot, def.id, value);
     }
 
     function activateStateRequirement(slot, requirement) {
@@ -856,13 +893,16 @@ window.WUWA_SETTLEMENT = (() => {
       const inactiveShort = String(inactiveLabel).startsWith("未确认") ? L.text("未确认") : (inactiveShortByKind[def.kind] || L.text("未处于"));
       const choices = def.required ? asList(def.options) : [{ value: "", label: inactiveShort, title: inactiveLabel }, ...asList(def.options)];
       const options = choices.map((opt) =>
-        `<button type="button" class="design-segment state-seg${opt.value === value ? " on" : ""}" data-act="state-choice" data-slot="${idx}" data-key="${esc(def.id)}" data-value="${esc(opt.value)}" title="${esc(L.text(opt.title || opt.label))}" ${disabled}>${esc(L.text(opt.label))}</button>`
+        `<button type="button" class="design-segment state-seg${opt.value === value ? " on" : ""}" data-act="state-choice" data-slot="${idx}" data-key="${esc(def.id)}" data-value="${esc(opt.value)}" title="${esc(L.text(opt.title || opt.label))}" ${stateOptionReady(slot, opt) ? disabled : "disabled"}>${esc(L.text(opt.label))}</button>`
       ).join("");
       const hintText = `${L.text(def.entry || "")}${def.entry && def.effects ? " " : ""}${L.text(def.effects || "")}`;
       return `<div class="field state-field">
-    <label>${esc(L.combatStateLabel(def))}<span class="state-source">${esc(status)}</span></label>
-    <div class="state-choice-row" style="--state-choice-count:${choices.length}" role="group" aria-label="${esc(L.combatStateLabel(def))}">${options}</div>
-    <div class="hint" title="${esc(hintText)}">${esc(hintText)}</div>
+    <label>${esc(L.combatStateLabel(def))}</label>
+    <div class="state-choice-row" role="group" aria-label="${esc(L.combatStateLabel(def))}">${options}</div>
+    <details class="rulehint" name="state-hints" data-act="state-hint">
+      <summary aria-label="${esc(L.combatStateLabel(def))} · ${esc(status)}">?</summary>
+      <div><strong>${esc(status)}</strong> ${esc(hintText)}</div>
+    </details>
   </div>`;
     }
 
@@ -893,8 +933,15 @@ window.WUWA_SETTLEMENT = (() => {
       return skillRefsMatch(ctx.skill, buff.skills);
     }
 
+    function isTuneConcord(types) {
+      return types.includes("tuneConcord") || types.includes("tuneConcordDmg");
+    }
+
     function harmonyResponseBuffGateReason(buff, ctx) {
       if (!isHarmonyResponseContext(ctx)) return null;
+      if ((buff.zone === "defShred" || buff.zone === "defIgnore") && isTuneConcord(ctx.damageTypes)) {
+        return L.text("恒谐伤害无视防御");
+      }
       if (HARMONY_RESPONSE_IGNORED_ZONES.has(buff.zone)) {
         return buff.zone === "critRate" || buff.zone === "critDamage"
           ? "谐度响应伤害不暴击"
@@ -933,6 +980,8 @@ window.WUWA_SETTLEMENT = (() => {
 
     function triggerRuleSatisfied(slot, idx, rule, outputIdx = state.outputIdx, ctxOverride = null) {
       if (idx !== outputIdx || !rule) return false;
+      if (rule.seq && num(slot.seq) < rule.seq) return false;
+      if (rule.requiresResourceAtLeast && !resourceRequirementReady(slot, rule.requiresResourceAtLeast)) return false;
       if (rule.requiresState && !stateRequirementReady(slot, rule.requiresState)) return false;
       if (rule.requiresAllStates && !allStateRequirementsReady(slot, rule.requiresAllStates)) return false;
       const ctx = ctxOverride || dpsContext(outputIdx);
@@ -1261,7 +1310,7 @@ window.WUWA_SETTLEMENT = (() => {
       const refStatus = ref && !seen.has(buff.id) ? buffStatus(slot, idx, ref, new Set([...seen, buff.id]), outputIdx, ctx) : null;
       const stacks = ref ? buffStackCount(slot, ref, idx, outputIdx, ctx) : 0;
       const ready = refStatus && (refStatus.applies || (req.allowOffField && refStatus.gated === "仅自身输出时生效" && refStatus.toggleOn));
-      return (!ref || !ready || stacks < req.stacks) ? `需${req.label || req.id}${req.stacks}层` : null;
+      return (!ref || !ready || stacks < req.stacks) ? `需${req.label || ref?.label || req.id}${req.stacks}层` : null;
     }
 
     function sourceActiveGateReason(idx, buff) {
@@ -1312,9 +1361,15 @@ window.WUWA_SETTLEMENT = (() => {
       return { gated, precondition, toggleOn, applies: !gated && toggleOn };
     }
 
+    function writeBuffToggle(slot, buff, checked) {
+      const key = buffToggleKey(buff);
+      slot.toggles[key] = buff.confirmForRecipient
+        ? { ...slot.toggles[key], [buffRecipientKey(state.outputIdx)]: checked }
+        : checked;
+    }
+
     function setBuffToggle(slot, idx, buffId, checked) {
       const buff = slotBuffs(slot).find((b) => b.id === buffId);
-      const key = buff ? buffToggleKey(buff) : buffId;
       if (checked && buff && supportStateNeedsConfirmation(slot, idx, buff)) {
         activateBuffStateRequirements(slot, buff);
         syncEffectStackRequirement(buff);
@@ -1322,7 +1377,7 @@ window.WUWA_SETTLEMENT = (() => {
       if (checked && buff && buff.exclusiveGroup) {
         slotBuffs(slot).forEach((other) => {
           if (other.id === buff.id || other.exclusiveGroup !== buff.exclusiveGroup) return;
-          slot.toggles[other.id] = false;
+          writeBuffToggle(slot, other, false);
           if (other.requiresResource) slot.toggles[resourceKey(other.requiresResource)] = false;
         });
       }
@@ -1330,11 +1385,7 @@ window.WUWA_SETTLEMENT = (() => {
         slot.toggles[resourceKey(buff.requiresResource)] = checked;
       }
       if (checked && buff) syncEffectStackRequirement(buff);
-      if (buff?.confirmForRecipient) {
-        slot.toggles[key] = { ...slot.toggles[key], [buffRecipientKey(state.outputIdx)]: checked };
-      } else {
-        slot.toggles[key] = checked;
-      }
+      writeBuffToggle(slot, buff || { id: buffId }, checked);
       if (checked && ch(slot.char)?.unison?.boonClearedByBuff === buffId) {
         slot.resources = slot.resources || {};
         slot.resources.unison_boon = 0;
@@ -1629,7 +1680,8 @@ window.WUWA_SETTLEMENT = (() => {
       const threshold = num(scale.threshold);
       const step = num(scale.step);
       const scaledSource = Math.max(0, source - threshold);
-      const steps = step > 0 ? Math.floor(scaledSource / step) : scaledSource;
+      // Subtraction can put an exact threshold such as 100.8% one step below its tier.
+      const steps = step > 0 ? Math.floor(scaledSource / step + 1e-10) : scaledSource;
       const unitRate = step > 0
         ? scaleLevelValue(sourceSlot, scale, "perStep", scale.rate)
         : scaleLevelValue(sourceSlot, scale, "rate", scale.perStep);
@@ -2173,10 +2225,11 @@ window.WUWA_SETTLEMENT = (() => {
     }
 
     function offsetResponseFormulaKind(sk, fallbackType) {
-      const types = new Set(damageTypesForSkill(sk));
-      if (fallbackType) types.add(fallbackType);
-      if (types.has("hackDmg")) return "hackBreak";
-      if (types.has("tuneRupture") || types.has("tuneRuptureDmg")) return "tuneRupture";
+      const types = damageTypesForSkill(sk);
+      if (fallbackType) types.push(fallbackType);
+      if (isTuneConcord(types)) return "tuneConcord";
+      if (types.includes("hackDmg")) return "hackBreak";
+      if (types.includes("tuneRupture") || types.includes("tuneRuptureDmg")) return "tuneRupture";
       return "harmonyResponse";
     }
 
@@ -2217,8 +2270,9 @@ window.WUWA_SETTLEMENT = (() => {
         dmgReduction: 0,
       };
       if (usesResistance) targetModifiers.resShred = num(extra.resShred);
-      const defReduction = Math.min(Math.max((state.enemy.defShred + targetModifiers.defShred) / 100, 0), 0.95);
-      const defIgnore = Math.min(Math.max((state.enemy.defIgnore + targetModifiers.defIgnore) / 100, 0), 0.95);
+      const ignoresDefense = isTuneConcord(context.damageTypes);
+      const defReduction = ignoresDefense ? 0 : Math.min(Math.max((state.enemy.defShred + targetModifiers.defShred) / 100, 0), 0.95);
+      const defIgnore = ignoresDefense ? 1 : Math.min(Math.max((state.enemy.defIgnore + targetModifiers.defIgnore) / 100, 0), 0.95);
       const levelTerm = 800 + 8 * state.enemy.charLevel;
       const enemyDef = (8 * target.enemyLevel + 792) * (1 - defReduction);
       const defFactor = levelTerm / (levelTerm + enemyDef * (1 - defIgnore));
@@ -2229,7 +2283,7 @@ window.WUWA_SETTLEMENT = (() => {
       const deepenFactor = Math.max(0, 1 + deepen / 100);
       const finalDmg = Math.max(0, 1 + (state.enemy.finalDmg + targetModifiers.finalDmg) / 100);
       return {
-        target, targetModifiers, defFactor, res, resFactor: resistanceFactor(res),
+        target, targetModifiers, ignoresDefense, defFactor, res, resFactor: resistanceFactor(res),
         defReduction: defReduction * 100, defIgnore: defIgnore * 100,
         enemyVulnerability, enemyDmgReduction, buffDeepen, deepen, deepenFactor, finalDmg,
       };
@@ -2495,7 +2549,7 @@ window.WUWA_SETTLEMENT = (() => {
 
     return {
       slotBuffs, availableSkills, selectedSkill, resourceKey, resourceControlsForSlot, setCharacterResourceValue, resolvedSkill, skillLayersForSlot,
-      stateKey, stateChoiceKey, stateControlsHTML,
+      stateKey, stateChoiceKey, setCombatStateChoice, stateControlsHTML,
       buffRecipientKey, buffStackCount, buffStackStep, buffStatus, setBuffToggle, scaleByInfo, buffValue, teamEffectDefinition, compute,
     };
   }

@@ -361,6 +361,10 @@ WUWA.register({
     {
       "id": "mode_1",
       "kind": "mode",
+      "resetOnChange": {
+        "buffs": ["b_slow_res", "b_slow_echo", "b_zoom", "outro_frost", "outro_echo", "k2_frost", "k2_echo"],
+        "resources": ["filmRoll"]
+      },
       "required": true,
       "defaultValue": "mode_1_option_1",
       "options": [
@@ -473,6 +477,7 @@ WUWA.register({
     },
     {
       "id": "outro_echo",
+      "confirmForRecipient": true,
       "zone": "amplify",
       "damageType": "echoSkill",
       "value": 50,

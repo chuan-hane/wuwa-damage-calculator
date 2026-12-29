@@ -34,7 +34,16 @@ window.WUWA_LANGUAGES.extend("zh-CN", {
     topbar: {
       githubAria: "打开 GitHub 项目主页",
       githubLabel: "GitHub",
-      languageAria: "语言切换"
+      languageAria: "语言切换",
+      editTeam: "队伍配置",
+      closeTeam: "收起配置",
+      confirmReset: "恢复初始队伍和数值？",
+      showHits: "分段明细"
+    },
+    damageLabels: {
+      expected: "期望伤害",
+      crit: "暴击伤害",
+      normal: "非暴伤害"
     },
     damageModes: {
       crit: "暴击",

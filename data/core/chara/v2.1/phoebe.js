@@ -355,6 +355,9 @@ WUWA.register({
     {
       "id": "mode_1",
       "kind": "mode",
+      "resetOnChange": {
+        "buffs": ["b_outro_res", "b_outro_lightnoise", "k2_lightnoise"]
+      },
       "options": [
         {
           "value": "mode_1_option_1"

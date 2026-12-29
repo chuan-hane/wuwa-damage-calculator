@@ -249,7 +249,7 @@ window.WUWA_EQUIPMENT = (() => {
     const secZone = SEC_ZONE[w.secondaryStat];
     if (secZone) {
       const secondaryLabel = L.stat(w.secondaryStat);
-      out.push({ id: "w_sec", source: w.name, label: `${secondaryLabel}${L.paren(L.text("武器副词条"))}`, zone: secZone, value: num(w.secondary90), scope: "self", duration: null, desc: `武器副词条：${secondaryLabel} ${w.secondary90}（不随谐振阶变化）。` });
+      out.push({ id: "w_sec", source: w.name, sourceIcon: w.icon, label: `${secondaryLabel}${L.paren(L.text("武器副词条"))}`, zone: secZone, value: num(w.secondary90), scope: "self", duration: null, desc: `武器副词条：${secondaryLabel} ${w.secondary90}（不随谐振阶变化）。` });
     }
     (w.effects || []).forEach((e) => {
       if (!ZONE_LABEL[e.zone]) return;
@@ -259,6 +259,7 @@ window.WUWA_EQUIPMENT = (() => {
       out.push({
         ...structure,
         id: "w_" + e.id,
+        sourceIcon: w.icon,
         source: `${w.name} ${L.t("common.rank", { value: r })}`,
         value: ranks[Math.min(r - 1, ranks.length - 1)],
         damageType: e.damageType || null,
@@ -295,7 +296,7 @@ window.WUWA_EQUIPMENT = (() => {
       const eff = set && set[kind];
       if (!eff) return;
       const arr = Array.isArray(eff) ? eff : eff.buffs ? eff.buffs : [eff];
-      arr.forEach((b, i) => out.push({ ...b, id: `son_${set.id}_${b.id || kind + "_" + i}`, source: set.name, pieceTag: PIECE_TAG[kind], scope: b.scope || "self", requiresBuffStacks: sonataStackRequirement(`son_${set.id}`, b.requiresBuffStacks) }));
+      arr.forEach((b, i) => out.push({ ...b, id: `son_${set.id}_${b.id || kind + "_" + i}`, source: set.name, sourceIcon: set.icon, pieceTag: PIECE_TAG[kind], scope: b.scope || "self", requiresBuffStacks: sonataStackRequirement(`son_${set.id}`, b.requiresBuffStacks) }));
     };
     if (e.detailMode) {
       const counts = {};
@@ -311,7 +312,7 @@ window.WUWA_EQUIPMENT = (() => {
     else if (e.combo === "split122") { pushPiece(son(e.primary), "p1"); pushPiece(son(e.secondary), "p2"); pushPiece(son(e.tertiary), "p2"); }
     else { pushPiece(son(e.primary), "p2"); pushPiece(son(e.primary), "p5"); }
     const choice = leadChoicesForEcho(e).find((item) => item.key === echoLeadKey(e));
-    if (choice) choice.lead.buffs.forEach((b) => out.push({ ...b, id: `son_${choice.key}_${b.id}`, source: choice.lead.echo, pieceTag: "首位单体效果", scope: b.scope || "self", requiresBuffStacks: sonataStackRequirement(`son_${choice.key}`, b.requiresBuffStacks) }));
+    if (choice) choice.lead.buffs.forEach((b) => out.push({ ...b, id: `son_${choice.key}_${b.id}`, source: choice.lead.echo, sourceIcon: choice.set.icon, pieceTag: "首位单体效果", scope: b.scope || "self", requiresBuffStacks: sonataStackRequirement(`son_${choice.key}`, b.requiresBuffStacks) }));
     return out;
   }
 

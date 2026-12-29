@@ -563,6 +563,7 @@ async function auditWeapons(bad, stats) {
   stats.skippedBetaWeapons = window.WUWA_DATA.weapons.length - officialWeapons.length;
   const enWeapons = (await getJson(`${API_BASE}/en/weapon`)).weapons;
   const weaponByName = new Map(enWeapons.map((weapon) => [normName(weapon.Name), weapon]));
+  const coveredIds = new Set();
   let done = 0;
   await mapConcurrent(officialWeapons, FETCH_CONCURRENCY, async (weapon) => {
     const enPack = window.WUWA_LANGUAGES.localeData("en-US", "weapons", weapon.id);
@@ -571,6 +572,7 @@ async function auditWeapons(bad, stats) {
       bad.push(`weapon ${weapon.id}: no official English match for ${enPack?.name}`);
       return;
     }
+    coveredIds.add(apiWeapon.Id);
     for (const { code, api } of TARGET_LANGS) {
       const detail = await getJson(`${API_BASE}/${api}/weapon/${apiWeapon.Id}`);
       const pack = window.WUWA_LANGUAGES.localeData(code, "weapons", weapon.id);
@@ -582,6 +584,9 @@ async function auditWeapons(bad, stats) {
     done += 1;
     if (done % 20 === 0 || done === officialWeapons.length) console.error(`Audited weapons ${done}/${officialWeapons.length}`);
   });
+  for (const weapon of enWeapons) {
+    if (weapon.QualityId >= 4 && !coveredIds.has(weapon.Id)) bad.push(`missing weapon ${weapon.Id}: ${weapon.Name}`);
+  }
 }
 
 async function auditSonatas(bad, stats) {

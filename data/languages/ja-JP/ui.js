@@ -34,7 +34,16 @@ window.WUWA_LANGUAGES.extend("ja-JP", {
     topbar: {
       githubAria: "GitHub リポジトリを開く",
       githubLabel: "GitHub",
-      languageAria: "言語"
+      languageAria: "言語",
+      editTeam: "チーム編成",
+      closeTeam: "閉じる",
+      confirmReset: "初期編成と数値に戻しますか？",
+      showHits: "段別ダメージ"
+    },
+    damageLabels: {
+      expected: "期待値",
+      crit: "クリティカル",
+      normal: "非クリティカル"
     },
     damageModes: {
       crit: "クリティカル",

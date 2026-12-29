@@ -2192,5 +2192,96 @@ window.WUWA_SONATAS = [
         ]
       }
     ]
+  },
+  {
+    "id": 360239,
+    "fetterGroupId": 39,
+    "element": "fusion",
+    "p2": {
+      "id": "thorns_fusion",
+      "zone": "damageBonus",
+      "element": "fusion",
+      "value": 10,
+      "scope": "self"
+    },
+    "p5": {
+      "id": "thorns_atk",
+      "requiresSourceEvents": ["applyTuneConcordShifting"],
+      "value": 40,
+      "zone": "attackPercent",
+      "scope": "team",
+      "triggerOutro": true,
+      "confirmForRecipient": true,
+      "defaultActive": false,
+      "duration": 15
+    },
+    "lead": {
+      "id": "polemos",
+      "cost": 4,
+      "buffs": [
+        {
+          "id": "se_polemos_atk",
+          "value": 10,
+          "zone": "attackPercent",
+          "scope": "team",
+          "triggerOutro": true,
+          "confirmForRecipient": true,
+          "defaultActive": false,
+          "duration": 15
+        }
+      ]
+    }
+  },
+  {
+    "id": 360240,
+    "fetterGroupId": 40,
+    "p2": {
+      "id": "vow_healing",
+      "zone": "healingBonus",
+      "value": 10,
+      "scope": "self"
+    },
+    "p5": {
+      "id": "vow_dmg",
+      "zone": "damageBonus",
+      "value": 25,
+      "scope": "team",
+      "defaultActive": false,
+      "scaleBy": {
+        "stat": "energyRegen",
+        "step": 0.1,
+        "perStep": 0.01,
+        "cap": 25,
+        "includeActiveBuffs": true
+      },
+      "duration": 30
+    },
+    "lead": {
+      "id": "reminiscence_satoris",
+      "cost": 4,
+      "buffs": [
+        {
+          "id": "se_satoris_energy_regen",
+          "zone": "energyRegen",
+          "value": 10,
+          "scope": "self"
+        }
+      ]
+    },
+    "leads": [
+      {
+        "id": "ceto",
+        "cost": 4,
+        "buffs": [
+          {
+            "id": "se_ceto_spectro",
+            "zone": "damageBonus",
+            "element": "spectro",
+            "value": 12,
+            "scope": "self"
+          }
+        ]
+      }
+    ]
   }
 ];

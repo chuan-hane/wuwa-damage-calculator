@@ -35,6 +35,8 @@ window.WUWA_LANGUAGES.extend("zh-CN", {
     hackDmg: "骇破伤害",
     tuneRupture: "震谐",
     tuneRuptureDmg: "震谐伤害",
+    tuneConcord: "恒谐",
+    tuneConcordDmg: "恒谐伤害",
     electro: "电磁效应",
     frost: "霜渐效应",
     fusion: "聚爆效应",

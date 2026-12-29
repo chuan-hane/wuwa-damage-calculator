@@ -1679,6 +1679,78 @@ window.WUWA_LANGUAGES.extend("en-US", {
             "conditionText": "When the wielder provides healing with Heavy Attack, the active Resonator also gains 24%/30%/36%/42%/48% Echo Skill DMG Bonus for 30/30/30/30/30s. Effects of the same name do not stack."
           }
         ]
+      },
+      "nightmares_desire": {
+        "name": "Nightmare's Desire",
+        "typeName": "Rectifier",
+        "resonanceName": "Blooming Desires",
+        "description": "ATK is increased by 12%/15%/18%/21%/24%. Casting Resonance Skill grants the wielder 12%/15%/18%/21%/24% Basic Attack DMG Bonus for 8/8/8/8/8s. After the wielder inflicts Tune Concord - Shifting or Tune Rupture - Shifting on a target, they gain 24%/30%/36%/42%/48% Fusion DMG Bonus, and Resonators in the team deal 24%/30%/36%/42%/48% more DMG. Both effects last for 30/30/30/30/30s. Effects of the same name do not stack.",
+        "effects": [
+          {
+            "label": "ATK",
+            "trigger": "Always",
+            "excerpt": "ATK +12%/15%/18%/21%/24%"
+          },
+          {
+            "label": "Basic Attack DMG Bonus",
+            "trigger": "Cast Resonance Skill",
+            "excerpt": "Cast Resonance Skill for +12%/15%/18%/21%/24% Basic Attack DMG Bonus"
+          },
+          {
+            "label": "Fusion DMG Bonus",
+            "trigger": "After inflicting Tune Concord or Tune Rupture - Shifting",
+            "excerpt": "After either Shifting effect, gain +24%/30%/36%/42%/48% Fusion DMG Bonus"
+          },
+          {
+            "label": "DMG Bonus",
+            "trigger": "After inflicting Tune Concord or Tune Rupture - Shifting",
+            "excerpt": "After either Shifting effect, team DMG +24%/30%/36%/42%/48%"
+          }
+        ]
+      },
+      "meow": {
+        "name": "Meow",
+        "typeName": "Pistols",
+        "resonanceName": "Old Dreams, New Light",
+        "description": "Max HP is increased by 12%/15%/18%/21%/24%. Casting Resonance Liberation restores 8/10/12/14/16 points of Concerto Energy for the wielder, triggered once every 20s. Each time the wielder loses HP equal to at least 10%/10%/10%/10%/10% of their Max HP through their own skills or effects, they gain 1 stack of Final Blaze for 10s, stacking up to 3 times. At 3 stacks of Final Blaze, consume all stacks of Final Blaze to increase the ATK of all nearby Resonators in the team by 20%/25%/30%/35%/40% for 30s. Effects of the same name do not stack.",
+        "effects": [
+          {
+            "label": "Max HP",
+            "trigger": "Always",
+            "excerpt": "Max HP +12%/15%/18%/21%/24%"
+          },
+          {
+            "label": "ATK",
+            "trigger": "Consume 3 stacks of Final Blaze",
+            "excerpt": "Lose at least 10% Max HP per stack. Consume 3 stacks of Final Blaze for team ATK +20%/25%/30%/35%/40%"
+          }
+        ]
+      },
+      "old_fang": {
+        "name": "Old Fang",
+        "typeName": "Broadblade",
+        "resonanceName": "Bone Grip",
+        "description": "Grants 12%/15%/18%/21%/24% Resonance Liberation DMG Bonus.\nWhen Calcharo is the wielder:\n- After he deals Resonance Liberation DMG, his Resonance Liberation Crit. DMG is increased by 12%/15%/18%/21%/24% for 30/30/30/30/30s, triggered 1/1/1/1/1 {Cus:Sap,S=time P=times SapTag=3} every 0.5/0.5/0.5/0.5/0.5s, stacking up to 3/3/3/3/3 times.\n- While in the Lawless Zone, Calcharo's Crit. Rate is increased by 100%/100%/100%/100%/100%.",
+        "effects": [
+          {
+            "label": "Resonance Liberation DMG Bonus",
+            "trigger": "Always",
+            "excerpt": "Resonance Liberation DMG Bonus +12%/15%/18%/21%/24%",
+            "conditionText": "Grants 12%/15%/18%/21%/24% Resonance Liberation DMG Bonus."
+          },
+          {
+            "label": "Resonance Liberation Crit. DMG",
+            "trigger": "After Calcharo deals Resonance Liberation DMG",
+            "excerpt": "After Calcharo deals Resonance Liberation DMG, Liberation Crit. DMG per stack +12%/15%/18%/21%/24%",
+            "conditionText": "When Calcharo is the wielder:\n- After he deals Resonance Liberation DMG, his Resonance Liberation Crit. DMG is increased by 12%/15%/18%/21%/24% for 30/30/30/30/30s, triggered 1/1/1/1/1 time every 0.5/0.5/0.5/0.5/0.5s, stacking up to 3/3/3/3/3 times."
+          },
+          {
+            "label": "Crit. Rate",
+            "trigger": "Calcharo in the Lawless Zone",
+            "excerpt": "Calcharo in the Lawless Zone, Crit. Rate +100%",
+            "conditionText": "When Calcharo is the wielder:\n- While in the Lawless Zone, Calcharo's Crit. Rate is increased by 100%/100%/100%/100%/100%."
+          }
+        ]
       }
     }
   }
@@ -1691,31 +1763,31 @@ window.WUWA_LANGUAGES.extend("en-US", {
         "name": "Unspoken Rue",
         "typeName": "Sword",
         "resonanceName": "Locked Thunder, Trapped Rain",
-        "description": "ATK is increased by 12%/15%/18%/21%/24%. Upon gaining Unison, the wielder gains 30%/37.5%/45%/52.5%/60% Electro DMG Bonus for 30/30/30/30/30s.\nUpon gaining Unison, the wielder removes Yearning Mind and grants all Resonators in the team the Binding Mind effect: gain 24%/30%/36%/42%/48% Electro DMG Bonus for 30/30/30/30/30s. Effects of the same name cannot stack.\nWhen the wielder consumes Concerto Energy, they remove Binding Mind from all Resonators in the team and gain the Yearning Mind effect: the wielder additionally gains 40%/50%/60%/70%/80% Electro DMG Bonus for 14/14/14/14/14s. Switching to another Resonator ends this effect early.",
+        "description": "ATK is increased by 12%/15%/18%/21%/24%. When the wielder gains Unison while not already having it, they gain 30%/37.5%/45%/52.5%/60% Electro DMG Bonus for 30/30/30/30/30s.\nWhen the wielder gains Unison while not already having it, they remove Yearning Mind and grant all Resonators in the team the Binding Mind effect, granting 24%/30%/36%/42%/48% Electro DMG Bonus for 30/30/30/30/30s. Effects with the same name cannot stack.\nWhen the wielder consumes fewer than 100/100/100/100/100 points of Concerto Energy, they remove Binding Mind from all Resonators on the team and gain the Yearning Mind effect, additionally gaining 40%/50%/60%/70%/80% Electro DMG Bonus for 14/14/14/14/14s. Switching to another Resonator ends this effect early.",
         "effects": [
           {
             "label": "ATK",
             "trigger": "Default",
-            "excerpt": "ATK +12%",
+            "excerpt": "ATK +12%/15%/18%/21%/24%",
             "conditionText": "ATK is increased by 12%/15%/18%/21%/24%."
           },
           {
             "label": "Electro DMG Bonus",
-            "trigger": "After gaining Unison",
-            "excerpt": "Electro DMG Bonus +30%/37.5%/45%/52.5%/60%",
-            "conditionText": "ATK is increased by 12%/15%/18%/21%/24%. Upon gaining Unison, the wielder gains 30%/37.5%/45%/52.5%/60% Electro DMG Bonus for 30/30/30/30/30s.\nUpon gaining Unison, the wielder removes Yearning Mind and grants all Resonators in the team the Binding Mind effect: gain 24%/30%/36%/42%/48% Electro DMG Bonus for 30/30/30/30/30s. Effects of the same name cannot stack.\nWhen the wielder consumes Concerto Energy, they remove Binding Mind from all Resonators in the team and gain the Yearning Mind effect: the wielder additionally gains 40%/50%/60%/70%/80% Electro DMG Bonus for 14/14/14/14/14s. Switching to another Resonator ends this effect early."
+            "trigger": "Gain Unison while not already having it",
+            "excerpt": "Gain Unison while not already having it for Electro DMG +30%/37.5%/45%/52.5%/60%",
+            "conditionText": "When the wielder gains Unison while not already having it, they gain 30%/37.5%/45%/52.5%/60% Electro DMG Bonus for 30/30/30/30/30s."
           },
           {
             "label": "Binding Mind",
-            "trigger": "After gaining Unison",
-            "excerpt": "Binding Mind +24%/30%/36%/42%/48%",
-            "conditionText": "ATK is increased by 12%/15%/18%/21%/24%. Upon gaining Unison, the wielder gains 30%/37.5%/45%/52.5%/60% Electro DMG Bonus for 30/30/30/30/30s.\nUpon gaining Unison, the wielder removes Yearning Mind and grants all Resonators in the team the Binding Mind effect: gain 24%/30%/36%/42%/48% Electro DMG Bonus for 30/30/30/30/30s. Effects of the same name cannot stack.\nWhen the wielder consumes Concerto Energy, they remove Binding Mind from all Resonators in the team and gain the Yearning Mind effect: the wielder additionally gains 40%/50%/60%/70%/80% Electro DMG Bonus for 14/14/14/14/14s. Switching to another Resonator ends this effect early."
+            "trigger": "Gain Unison while not already having it",
+            "excerpt": "Gain Unison while not already having it for team Electro DMG +24%/30%/36%/42%/48%",
+            "conditionText": "When the wielder gains Unison while not already having it, they remove Yearning Mind and grant all Resonators in the team the Binding Mind effect, granting 24%/30%/36%/42%/48% Electro DMG Bonus for 30/30/30/30/30s. Effects with the same name cannot stack."
           },
           {
             "label": "Yearning Mind",
-            "trigger": "After consuming Concerto Energy",
-            "excerpt": "Yearning Mind +40%/50%/60%/70%/80%",
-            "conditionText": "ATK is increased by 12%/15%/18%/21%/24%. Upon gaining Unison, the wielder gains 30%/37.5%/45%/52.5%/60% Electro DMG Bonus for 30/30/30/30/30s.\nUpon gaining Unison, the wielder removes Yearning Mind and grants all Resonators in the team the Binding Mind effect: gain 24%/30%/36%/42%/48% Electro DMG Bonus for 30/30/30/30/30s. Effects of the same name cannot stack.\nWhen the wielder consumes Concerto Energy, they remove Binding Mind from all Resonators in the team and gain the Yearning Mind effect: the wielder additionally gains 40%/50%/60%/70%/80% Electro DMG Bonus for 14/14/14/14/14s. Switching to another Resonator ends this effect early."
+            "trigger": "Consume fewer than 100 points of Concerto Energy",
+            "excerpt": "Spend fewer than 100 Concerto Energy for additional Electro DMG +40%/50%/60%/70%/80%",
+            "conditionText": "When the wielder consumes fewer than 100/100/100/100/100 points of Concerto Energy, they remove Binding Mind from all Resonators on the team and gain the Yearning Mind effect, additionally gaining 40%/50%/60%/70%/80% Electro DMG Bonus for 14/14/14/14/14s. Switching to another Resonator ends this effect early."
           }
         ]
       },

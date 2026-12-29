@@ -14,7 +14,7 @@ const {
   num, effectKeyOf,
 } = window.WUWA_RULES;
 const {
-  esc,
+  esc, tnum,
 } = window.WUWA_RENDER_HELPERS;
 const defaultEcho = (charId) => defaultEchoForChar(charId ? ch(charId) : null);
 // 面板默认展开的「添加」行：治疗辅助(validSubs 含 heal)默认带治疗效果加成行
@@ -61,45 +61,50 @@ function releaseOffsetProvider(idx) {
 }
 
 // —— 状态 ——
-const state = {
-  lang: L.current(),
-  outputIdx: 0, // 当前作「输出位」的号位（结算列可切 1/2/3）；其余位作支援
-  resultMode: "skill", // 顶部统一结算：skill / effect / offset
-  damageMode: "crit", // 顶部伤害显示：crit / expected / normal
-  showDesc: false, // buff 第二行默认显示短摘；由 Buff 区「原文」开关切到完整文本
-  showTargetExtras: false, // 目标参数行额外乘区默认折叠，只在有生效来源或用户展开时显示
-  effectCalc: { key: "none", providerIdx: null, stacks: 10, applications: 1, stackMode: "auto", electroRageStacks: 0, deepen: 0 }, // 大伤害数字下方：独立效应伤害结算
-  offsetCalc: { key: "tuneBreak", providerIdx: null, skillId: null, stateId: null, stateValue: null, stacks: 0, deepen: 0 }, // 偏移/谐度破坏体系独立结算
-  slots: [
-    initialSlot("jinhsi", "ages_of_harvest", "forte_illuminous_epiphany_stella"),
-    initialSlot("zhezhi", "rime_draped_sprouts", "forte_creations_zenith"),
-    initialSlot("verina", "cosmic_ripples", "lib"),
-  ],
-  enemy: {
-    charLevel: 90,
-    enemyLevel: 90,
-    harmonyBase: 10027,
-    res: 10,
-    resShred: 0,
-    defShred: 0,
-    defIgnore: 0,
-    vulnerability: 0,
-    dmgReduction: 0,
-    finalDmg: 0,
-    targetMode: "openWorld",
-    targetSeasonId: null,
-    targetId: null,
-    targetLevelOverride: null,
-    targetResistanceOverrides: {},
-    targetBuffValues: {},
-    targetBuffChoices: {},
-  },
-};
-TARGETS.ensureSelection(state.enemy);
+function initialState(lang) {
+  const defaults = {
+    lang,
+    teamOpen: false,
+    outputIdx: 0, // 当前作「输出位」的号位（结算列可切 1/2/3）；其余位作支援
+    resultMode: "skill", // 顶部统一结算：skill / effect / offset
+    damageMode: "crit", // 顶部伤害显示：crit / expected / normal
+    showDesc: false, // buff 第二行默认显示短摘；由 Buff 区「原文」开关切到完整文本
+    showTargetExtras: false, // 目标参数行额外乘区默认折叠，只在有生效来源或用户展开时显示
+    effectCalc: { key: "none", providerIdx: null, stacks: 10, applications: 1, stackMode: "auto", electroRageStacks: 0, deepen: 0 }, // 大伤害数字下方：独立效应伤害结算
+    offsetCalc: { key: "tuneBreak", providerIdx: null, skillId: null, stateId: null, stateValue: null, stacks: 0, deepen: 0 }, // 偏移/谐度破坏体系独立结算
+    slots: [
+      initialSlot("jinhsi", "ages_of_harvest", "forte_illuminous_epiphany_stella"),
+      initialSlot("zhezhi", "rime_draped_sprouts", "forte_creations_zenith"),
+      initialSlot("verina", "cosmic_ripples", "lib"),
+    ],
+    enemy: {
+      charLevel: 90,
+      enemyLevel: 90,
+      harmonyBase: 10027,
+      res: 10,
+      resShred: 0,
+      defShred: 0,
+      defIgnore: 0,
+      vulnerability: 0,
+      dmgReduction: 0,
+      finalDmg: 0,
+      targetMode: "openWorld",
+      targetSeasonId: null,
+      targetId: null,
+      targetLevelOverride: null,
+      targetResistanceOverrides: {},
+      targetBuffValues: {},
+      targetBuffChoices: {},
+    },
+  };
+  TARGETS.ensureSelection(defaults.enemy);
+  return defaults;
+}
+const state = initialState(L.current());
 
 const {
   slotBuffs, availableSkills, selectedSkill, resourceKey, resourceControlsForSlot, setCharacterResourceValue, resolvedSkill, skillLayersForSlot,
-  stateKey, stateChoiceKey, stateControlsHTML,
+  stateKey, stateChoiceKey, setCombatStateChoice, stateControlsHTML,
   buffRecipientKey, buffStackCount, buffStackStep, buffStatus, setBuffToggle, scaleByInfo, buffValue, teamEffectDefinition, compute,
 } = window.WUWA_SETTLEMENT.create({
   state, ch, wp, echoStats, weaponBuffs, sonataBuffs, esc,
@@ -204,6 +209,8 @@ function refreshResultDisplay(r) {
 
 function refreshTargetInputs(r) {
   const autos = targetAutoValues(r);
+  const reset = board.querySelector(".target-more-head");
+  if (reset) reset.hidden = !r.target.overrideActive;
   const active = document.activeElement;
   board.querySelectorAll('input[data-act="enemy"][data-total="1"]').forEach((input) => {
     const key = input.dataset.key;
@@ -229,13 +236,39 @@ function repaint() {
   });
 }
 
-function refreshAfterBuffToggle() {
+// 输入期间保留当前资源框，其他共享上限、技能选项与战斗状态按新数值同步。
+function refreshResourceControls(r, input) {
+  const template = document.createElement("template");
+  template.innerHTML = settlementStageHTML(r);
+  const stage = document.getElementById("settlement-stage");
+  const current = input.closest(".resource-field");
+  const row = current.parentElement;
+  const nextInput = template.content.getElementById(input.id);
+  if (!nextInput) return replaceOuterHTML("settlement-stage", settlementStageHTML(r));
+  const next = nextInput.closest(".resource-field-row");
+  const fields = [...next.children];
+  const index = fields.indexOf(nextInput.closest(".resource-field"));
+  for (const field of [...row.children]) {
+    if (field !== current) field.remove();
+  }
+  current.before(...fields.slice(0, index));
+  current.after(...fields.slice(index + 1));
+  row.style.cssText = next.style.cssText;
+  for (const selector of [".skill-control-row", "#layer-fields", "#dmg-type"]) {
+    stage.querySelector(selector).replaceWith(template.content.querySelector(selector));
+  }
+  return stage;
+}
+
+function refreshLinkedSections(resourceInput) {
   withScrollRestore(() => {
     const r = compute();
     refreshPanelEntryTotals(r);
     const resultMain = replaceOuterHTML("result-main", resultMainHTML(r));
     const resultFormula = replaceOuterHTML("result-formula", resultFormulaHTML(r));
-    const settlementStage = replaceOuterHTML("settlement-stage", settlementStageHTML(r));
+    const settlementStage = resourceInput
+      ? refreshResourceControls(r, resourceInput)
+      : replaceOuterHTML("settlement-stage", settlementStageHTML(r));
     const damageDock = replaceOuterHTML("topbar-damage-dock", damageDockHTML(r));
     const buffStage = replaceOuterHTML("buff-stage", buffStageHTML());
     const sections = [resultMain, resultFormula, settlementStage, damageDock, buffStage];
@@ -285,7 +318,7 @@ function clampNumberInput(el, fallback = 0) {
 
 const list = (v) => Array.isArray(v) ? v : (v ? [v] : []);
 const STATE_SKILL_FILTER_KINDS = new Set(["mode", "form", "phase"]);
-const OFFSET_STATE_RE = /偏移|震谐.*干涉|干涉.*震谐|集谐.*干涉|干涉.*集谐|骇破.*干涉|干涉.*骇破|谐度.*干涉|干涉.*谐度|Off-?Tune|Interference|Interfered|Shifting|Hack|Tune Strain|Tune Rupture|Offset/i;
+const OFFSET_STATE_RE = /偏移|恒谐.*干涉|干涉.*恒谐|震谐.*干涉|干涉.*震谐|集谐.*干涉|干涉.*集谐|骇破.*干涉|干涉.*骇破|谐度.*干涉|干涉.*谐度|Off-?Tune|Interference|Interfered|Shifting|Hack|Tune Strain|Tune Rupture|Tune Concord|Offset/i;
 
 function skillIdMatches(sk, id) {
   return !!sk && !!id && (sk.id === id || list(sk.legacyIds).includes(id));
@@ -384,7 +417,7 @@ function activateOffsetState(slot, stateName) {
     return;
   }
   const value = stateName === def.id ? (list(def.options)[0]?.value || def.id) : stateName;
-  slot.toggles[stateChoiceKey(def.id)] = value;
+  setCombatStateChoice(slot, def.id, value);
 }
 
 function selectedOffsetProviderIdx() {
@@ -442,6 +475,10 @@ function updateEffectInput(el) {
   if (key === "effect-rage-stacks") state.effectCalc.electroRageStacks = clampNumberInput(el, state.effectCalc.electroRageStacks || 0);
   if (key === "effect-deepen") state.effectCalc.deepen = num(el.value);
   repaint();
+  if (key === "effect-stacks" || key === "effect-applications") {
+    const buffs = replaceOuterHTML("buff-stage", buffStageHTML());
+    if (buffs) bind(buffs);
+  }
 }
 
 function updateOffsetKey(value) {
@@ -540,7 +577,20 @@ function syncOffsetFromStateChoice(slotIdx, stateId, value) {
 }
 
 // data-act → 绑定函数(el, idx)。替代长 if/else 链，分发 O(1)、逐项独立。
-const bindEffectInput = (el) => { el.oninput = () => updateEffectInput(el); el.onchange = () => render(); };
+const bindEffectInput = (el) => {
+  el.oninput = () => updateEffectInput(el);
+  // 失焦先于下一次 click，只回填结算值，不替换将要点击的按钮。
+  el.onchange = () => {
+    const effect = compute().effect;
+    const values = {
+      "effect-stacks": effect.stacks,
+      "effect-rage-stacks": effect.rageStacks,
+      "effect-applications": effect.applications,
+      "effect-deepen": state.effectCalc.deepen,
+    };
+    el.value = String(values[el.dataset.act]);
+  };
+};
 const bindOffsetInput = (el) => {
   el.oninput = () => updateOffsetInput(el);
   // 层数已实时结算，失焦时只校正输入值，避免重建即将点击的控件。
@@ -645,7 +695,62 @@ function showTargetChoicePreview(option) {
   choice.classList.add("show-preview");
 }
 
+function bindStateHint(hint) {
+  const trigger = hint.querySelector("summary");
+  // 触屏沿用 details 的原生点按，避免触摸时提前展开又被 click 收起。
+  trigger.onpointerenter = (event) => {
+    if (event.pointerType === "mouse") hint.open = true;
+  };
+  hint.onpointerleave = (event) => {
+    if (event.pointerType === "mouse") hint.open = false;
+  };
+  trigger.onfocus = () => {
+    if (trigger.matches(":focus-visible")) hint.open = true;
+  };
+  trigger.onblur = () => { hint.open = false; };
+  trigger.onkeydown = (event) => {
+    if (event.key === "Escape") hint.open = false;
+  };
+}
+
+function bindResource(el, idx) {
+  const group = el.closest(".resource-ctrl");
+  const slider = group.querySelector('input[type="range"]');
+  const input = group.querySelector('input[type="number"]');
+  const update = () => {
+    const value = clampNumberInput(el);
+    setCharacterResourceValue(state.slots[idx], el.dataset.key, value);
+    if (el === slider) input.value = slider.value;
+    else slider.value = value;
+    const span = Math.max(1, Number(slider.max) - Number(slider.min));
+    slider.style.setProperty("--filled", `${100 * (Number(slider.value) - Number(slider.min)) / span}%`);
+  };
+  el.oninput = () => {
+    update();
+    if (el === slider) repaint();
+    else refreshLinkedSections(input);
+  };
+  el.onchange = () => {
+    if (el === input) { input.value = slider.value; return; }
+    const keepFocus = document.activeElement === slider;
+    refreshLinkedSections();
+    if (keepFocus) document.getElementById(slider.id)?.focus({ preventScroll: true });
+  };
+}
+
 const ACTIONS = {
+  "team-toggle": (el) => { el.onclick = () => { state.teamOpen = !state.teamOpen; render(); }; },
+  "team-add": (el, idx) => { el.onclick = (event) => {
+    event.stopPropagation();
+    state.teamOpen = true;
+    render();
+    board.querySelector(`.editor [aria-controls="combo-char-${idx}-options"]`)?.click();
+  }; },
+  "reset-all": (el) => { el.onclick = () => {
+    if (!window.confirm(L.t("topbar.confirmReset"))) return;
+    Object.assign(state, initialState(state.lang));
+    render();
+  }; },
   language: (el) => { el.onchange = () => { state.lang = el.value || "zh-CN"; render(); }; },
   output: (el, idx) => { el.onclick = (ev) => { if (ev.target.closest("button, select, input, .combo, .echo-set-chip")) return; setOutput(idx); render(); }; },
   "dock-output": (el, idx) => { el.onclick = () => { if (state.outputIdx === idx) return; setOutput(idx); render(); }; },
@@ -702,11 +807,11 @@ const ACTIONS = {
   "target-buff-range": (el) => { el.onchange = () => { TARGETS.setGameplayValue(state.enemy, el.dataset.buff, el.value, el.dataset.recipient); render(); }; },
   "target-level": (el) => {
     el.oninput = () => updateTargetLevel(el);
-    el.onchange = () => render();
+    el.onchange = () => { el.value = tnum(compute().target.enemyLevel); };
   },
   "target-resistance": (el) => {
     el.oninput = () => updateTargetResistance(el);
-    el.onchange = () => render();
+    el.onchange = () => { el.value = tnum(compute().target.resistances[el.dataset.element]); };
   },
   "target-reset": (el) => { el.onclick = () => { TARGETS.clearOverrides(state.enemy); render(); }; },
   "combo-toggle": bindComboToggle,
@@ -717,20 +822,14 @@ const ACTIONS = {
   skill: (el, idx) => { el.onchange = () => { state.slots[idx].skill = el.value; state.slots[idx].layers = null; render(); }; },
   skilllevel: (el, idx) => { el.onchange = () => { const s = state.slots[idx]; const sk = selectedSkill(s); if (sk && !sk.fixedLevel) (s.skillLevels = s.skillLevels || {})[sk.levelCategory || sk.category] = +el.value; render(); }; },
   layers: (el, idx) => { el.oninput = () => { state.slots[idx].layers = num(el.value); repaint(); }; },
-  "char-resource": (el, idx) => {
-    const update = () => {
-      const slot = state.slots[idx];
-      setCharacterResourceValue(slot, el.dataset.key, clampNumberInput(el));
-      repaint();
-    };
-    el.oninput = update;
-    el.onchange = () => { update(); render(); };
-  },
+  "char-resource": bindResource,
+  "resource-range": bindResource,
+  "state-hint": bindStateHint,
   resource: (el, idx) => { el.onchange = () => { state.slots[idx].toggles[resourceKey(el.dataset.key)] = el.checked; render(); }; },
   "state-choice": (el, idx) => {
     const updateStateChoice = () => {
       const value = el.dataset.value ?? el.value;
-      state.slots[idx].toggles[stateChoiceKey(el.dataset.key)] = value;
+      setCombatStateChoice(state.slots[idx], el.dataset.key, value);
       syncOffsetFromStateChoice(idx, el.dataset.key, value);
       render();
     };
@@ -738,7 +837,7 @@ const ACTIONS = {
     else el.onclick = updateStateChoice;
   },
   state: (el, idx) => { el.onchange = () => { state.slots[idx].toggles[stateKey(el.dataset.key)] = el.checked; render(); }; },
-  toggle: (el, idx) => { el.onchange = () => { setBuffToggle(state.slots[idx], idx, el.dataset.buff, el.checked); refreshAfterBuffToggle(); }; },
+  toggle: (el, idx) => { el.onchange = () => { setBuffToggle(state.slots[idx], idx, el.dataset.buff, el.checked); refreshLinkedSections(); }; },
   "buff-reset": (el) => { el.onclick = () => { resetBuffStage(); render(); }; },
   stack: (el, idx) => {
     const update = () => {
